@@ -40,3 +40,15 @@
 .noboPage .noboFooter{padding:24px 6%;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
 @media(max-width:760px){.noboPage .noboHero{grid-template-columns:1fr}.noboPage .noboHeroImage{min-height:0;height:auto;aspect-ratio:4/5;object-fit:contain}.noboPage .noboGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.noboPage .noboPackages{grid-template-columns:1fr}.noboPage .noboHeader nav{gap:12px}.visualEdit .noboHomeCard{min-height:340px}.visualEdit .noboHomeCard img{object-position:center}}
 @media(prefers-reduced-motion:reduce){.visualEdit .noboHomeCard img,.noboPage .noboGallery img{transition:none}}
+
+/* Missing portfolio files must never appear as broken images. */
+.noboPage [hidden],.noboHomeCard [hidden]{display:none!important}
+.visualEdit .noboHomeCard{background:radial-gradient(ellipse at 85% 20%,#aa7550 0,transparent 48%),linear-gradient(120deg,#4f1713,#6f1f19 55%,#4b342b)}
+.noboPage .noboHeroArt{position:relative;background:#6f1f19;min-height:360px;display:grid;place-items:center;overflow:hidden}
+.noboPage .noboHeroArt:has(img:not([hidden])){display:block}
+.noboPage .noboHeroFallback{padding:40px 24px;text-align:center;color:#fff7e8}
+.noboPage .noboHeroFallback span{display:block;font:500 clamp(64px,12vw,140px)/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.08em}
+.noboPage .noboHeroFallback small{display:block;margin:12px 0 32px;letter-spacing:.17em;font-size:12px}
+.noboPage .noboHeroFallback a{display:inline-block;font-size:14px;text-underline-offset:4px}
+.noboPage .noboGallery:has(figure:not([hidden])){margin-top:24px}
+@media(max-width:760px){.noboPage .noboHeroArt{min-height:260px}}
