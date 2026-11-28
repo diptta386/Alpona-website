@@ -1,0 +1,54 @@
+
+/* NOBO feature: scoped to photography, no changes to shop or checkout. */
+.visualEdit .noboHomeCard{grid-column:1/-1;min-height:clamp(300px,43vw,480px);background:#3b3029;isolation:isolate}
+.visualEdit .noboHomeCard img{position:absolute;inset:0;object-position:50% 53%}
+.visualEdit .noboHomeCard:after{background:linear-gradient(90deg,rgba(27,18,13,.83),rgba(27,18,13,.12) 75%),linear-gradient(to top,rgba(27,18,13,.35),transparent 65%)}
+.visualEdit .noboHomeCard .visualOverlay{max-width:550px;bottom:clamp(24px,5vw,56px);left:clamp(22px,5vw,64px)}
+.visualEdit .noboHomeCard .visualOverlay h3{font-size:clamp(34px,5vw,66px)}
+.noboPage{background:var(--paper,#fffdf8);color:var(--ink,#2c211c)}
+.noboPage a:focus-visible,.noboPage summary:focus-visible,.noboHomeCard a:focus-visible{outline:3px solid #b75c24;outline-offset:4px}
+.noboPage .noboHeader{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px 6%;border-bottom:1px solid var(--line);background:var(--paper)}
+.noboPage .noboHeader a{text-decoration:none;color:var(--maroon);font-weight:600}
+.noboPage .noboHeader nav{display:flex;flex-wrap:wrap;gap:16px}
+.noboPage .noboHeader nav a{display:inline-block}
+.noboPage .noboHero{display:grid;grid-template-columns:1fr 1fr;min-height:490px;align-items:stretch;background:var(--cream)}
+.noboPage .noboHeroCopy{padding:clamp(34px,6vw,90px);align-self:center}
+.noboPage h1,.noboPage h2,.noboPage h3{font-family:"Cormorant Garamond",Georgia,serif;color:var(--maroon);font-weight:500;line-height:1.05}
+.noboPage h1{font-size:clamp(48px,7vw,91px);margin:15px 0 22px}
+.noboPage h2{font-size:clamp(37px,5vw,58px);margin:12px 0 20px}
+.noboPage h3{font-size:31px;margin:8px 0}
+.noboPage p{line-height:1.7}
+.noboPage .noboHeroImage{height:100%;min-height:360px;width:100%;object-fit:cover;object-position:50% 60%;background:#d6cabc}
+.noboPage .noboActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.noboPage .noboActions a,.noboPage .noboEnquire{display:inline-block;text-decoration:none;text-align:center;padding:13px 20px;border-radius:99px;border:1px solid var(--maroon);font-size:13px;font-weight:600;color:var(--maroon)}
+.noboPage .noboActions .noboSolid{color:white;background:var(--maroon)}
+.noboPage .noboSection{max-width:1400px;margin:auto;padding:clamp(46px,7vw,90px) 6%;scroll-margin-top:20px}
+.noboPage .noboGallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.noboPage .noboGallery figure{margin:0;background:var(--cream);overflow:hidden}
+.noboPage .noboGallery img{width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;background:#eee7dd;transition:opacity .2s}
+.noboPage .noboGallery a:hover img{opacity:.9}
+.noboPage .noboGallery figcaption{padding:12px 15px;font-size:13px;color:var(--muted)}
+.noboPage .noboPackages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.noboPage .noboPackage{padding:clamp(20px,3vw,32px);border:1px solid var(--line);border-radius:14px;background:var(--ivory);min-width:0;display:flex;flex-direction:column}
+.noboPage .noboPrice{font-size:28px;color:var(--maroon);font-weight:600;margin:6px 0 14px}
+.noboPage .noboPackage ul{padding-left:20px;line-height:1.7;margin:4px 0 16px;font-size:14px}
+.noboPage .noboPackage details{margin:12px 0 18px;border-top:1px solid var(--line);padding-top:12px}
+.noboPage .noboPackage summary{cursor:pointer;font-weight:600;color:var(--maroon)}
+.noboPage .noboPackage .noboEnquire{align-self:flex-start;margin-top:auto}
+.noboPage .noboNote{font-size:14px;color:var(--muted);margin-top:20px}
+.noboPage .noboContact{background:var(--cream);border-top:1px solid var(--line)}
+.noboPage .noboFooter{padding:24px 6%;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:760px){.noboPage .noboHero{grid-template-columns:1fr}.noboPage .noboHeroImage{min-height:0;height:auto;aspect-ratio:4/5;object-fit:contain}.noboPage .noboGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.noboPage .noboPackages{grid-template-columns:1fr}.noboPage .noboHeader nav{gap:12px}.visualEdit .noboHomeCard{min-height:340px}.visualEdit .noboHomeCard img{object-position:center}}
+@media(prefers-reduced-motion:reduce){.visualEdit .noboHomeCard img,.noboPage .noboGallery img{transition:none}}
+
+/* Missing portfolio files must never appear as broken images. */
+.noboPage [hidden],.noboHomeCard [hidden]{display:none!important}
+.visualEdit .noboHomeCard{background:radial-gradient(ellipse at 85% 20%,#aa7550 0,transparent 48%),linear-gradient(120deg,#4f1713,#6f1f19 55%,#4b342b)}
+.noboPage .noboHeroArt{position:relative;background:#6f1f19;min-height:360px;display:grid;place-items:center;overflow:hidden}
+.noboPage .noboHeroArt:has(img:not([hidden])){display:block}
+.noboPage .noboHeroFallback{padding:40px 24px;text-align:center;color:#fff7e8}
+.noboPage .noboHeroFallback span{display:block;font:500 clamp(64px,12vw,140px)/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.08em}
+.noboPage .noboHeroFallback small{display:block;margin:12px 0 32px;letter-spacing:.17em;font-size:12px}
+.noboPage .noboHeroFallback a{display:inline-block;font-size:14px;text-underline-offset:4px}
+.noboPage .noboGallery:has(figure:not([hidden])){margin-top:24px}
+@media(max-width:760px){.noboPage .noboHeroArt{min-height:260px}}
