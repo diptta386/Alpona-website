@@ -20,48 +20,62 @@ function toast(t){const x=document.getElementById("toast");x.textContent=t;x.cla
 function closeModal(id){document.getElementById(id).classList.remove("show")}
 
 function products(){return get("alpona_products",[])}
+function productEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function productPhotos(p){return [...new Set([p.image,...(Array.isArray(p.gallery_images)?p.gallery_images:[])].filter(Boolean))];}
+function designChoices(p){return p.design_group ? products().filter(x=>x.active!==false&&x.design_group===p.design_group).sort((a,b)=>Number(a.id)-Number(b.id)) : [p];}
+function photoDeck(p,card=false){
+ const choices=designChoices(p);
+ return card&&choices.length>1?choices.flatMap(x=>productPhotos(x).slice(0,1).map(url=>({url,id:Number(x.id)}))):productPhotos(p).map(url=>({url,id:Number(p.id)}));
+}
+function galleryMarkup(p,card=false){
+ const deck=photoDeck(p,card);const first=deck[0]||{url:"assets/logo.jpeg",id:Number(p.id)};
+ const alt=productEscape(p.name);
+ return '<div class="alGallery '+(card?'alGalleryCard':'alGalleryDetail')+'" data-product="'+Number(p.id)+'" data-card="'+(card?'1':'0')+'" data-index="0" data-selected="'+first.id+'">'+
+ '<button type="button" class="alPhotoMain" '+(card?'onclick="openProduct(Number(this.parentElement.dataset.selected))"':'aria-label="View full product image" onclick="openGalleryImage(this)"')+'><img src="'+productEscape(first.url)+'" alt="'+alt+'" loading="lazy" decoding="async"></button>'+
+ (deck.length>1?'<button type="button" class="alPhotoArrow alPrev" aria-label="Previous photo" onclick="moveGallery(this.parentElement,-1)">‹</button><button type="button" class="alPhotoArrow alNext" aria-label="Next photo" onclick="moveGallery(this.parentElement,1)">›</button><span class="alPhotoCount" aria-live="polite">1 / '+deck.length+'</span>':'')+
+ (!card&&deck.length>1?'<div class="alThumbs">'+deck.map((x,i)=>'<button type="button" aria-label="Photo '+(i+1)+'" aria-pressed="'+(i===0)+'" onclick="setGallery(this.closest(\'.alGallery\'),'+i+')"><img src="'+productEscape(x.url)+'" alt="" loading="lazy"></button>').join("")+'</div>':'')+'</div>';
+}
+function setGallery(root,index){
+ const p=products().find(x=>Number(x.id)===Number(root.dataset.product));if(!p)return;
+ const deck=photoDeck(p,root.dataset.card==="1");if(!deck.length)return;
+ index=(index+deck.length)%deck.length;root.dataset.index=String(index);root.dataset.selected=String(deck[index].id);
+ root.querySelector(".alPhotoMain img").src=deck[index].url;
+ const count=root.querySelector(".alPhotoCount");if(count)count.textContent=(index+1)+" / "+deck.length;
+ root.querySelectorAll(".alThumbs button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+}
+function moveGallery(root,delta){setGallery(root,Number(root.dataset.index)+delta);}
+function openGalleryImage(button){const url=button.querySelector("img")?.src;if(url&&/^https?:\/\//i.test(url))window.open(url,"_blank","noopener,noreferrer");}
+let galleryTouch=null;
+document.addEventListener("touchstart",e=>{const root=e.target.closest(".alPhotoMain")?.parentElement;if(root&&e.touches.length===1)galleryTouch={root,x:e.touches[0].clientX,y:e.touches[0].clientY};else galleryTouch=null;},{passive:true});
+document.addEventListener("touchend",e=>{if(!galleryTouch)return;const {root,x,y}=galleryTouch;galleryTouch=null;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x,dy=t.clientY-y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){moveGallery(root,dx<0?1:-1);root.dataset.swiped=String(Date.now());}},{passive:true});
+document.addEventListener("click",e=>{const root=e.target.closest(".alPhotoMain")?.parentElement;if(root&&Date.now()-Number(root.dataset.swiped||0)<350){e.preventDefault();e.stopImmediatePropagation();}},true);
 function renderProducts(){
- const ps=products(), cat=document.getElementById("categoryFilter"), current=cat.value;
+ const ps=products().filter(p=>p.active!==false),cat=document.getElementById("categoryFilter"),current=cat.value;
  const cats=[...new Set(ps.map(p=>p.category))];
- cat.innerHTML='<option value="all">All products</option>'+cats.map(c=>`<option>${c}</option>`).join("");
+ cat.innerHTML='<option value="all">All products</option>'+cats.map(c=>'<option>'+productEscape(c)+'</option>').join("");
  if([...cat.options].some(o=>o.value===current))cat.value=current;
  const filtered=cat.value==="all"?ps:ps.filter(p=>p.category===cat.value);
- document.getElementById("products").innerHTML=filtered.map(p=>`<article class="card">
- <img src="${p.image}" alt="${p.name}" onclick="openProduct(${p.id})">
- <div class="cardContent"><small>${p.category}</small><h3>${p.name}</h3>
- <div class="priceRow"><strong class="price">${money(p.price)}</strong><span class="stock">${p.stock>0?p.stock+" available":"Out of stock"}</span></div>
- <button class="primary full" ${p.stock<1?"disabled":""} onclick="addToCart(${p.id})">${p.stock>0?"Add to cart":"Out of stock"}</button>
- ${p.customizable === true
-   ? `<a class="cardMessenger" href="${window.alponaMessengerUrl || 'https://m.me/allartscreat'}" target="_blank" rel="noopener noreferrer"><span>কাস্টম ডিজাইনের অনুরোধ</span><span aria-hidden="true">↗</span></a>`
-   : '<p class="readyMadeNote">রেডিমেড · ছবির ডিজাইনেই পাওয়া যাবে</p>'}
- </div></article>`).join("");
+ const groups=new Map();filtered.forEach(p=>{const k=p.design_group?'group:'+p.design_group:'id:'+p.id;if(!groups.has(k))groups.set(k,p);});
+ document.getElementById("products").innerHTML=[...groups.values()].map(p=>{
+ const options=designChoices(p),grouped=options.length>1,available=options.reduce((n,x)=>n+Math.max(0,Number(x.stock)||0),0);
+ const prices=options.map(x=>Number(x.price));const low=Math.min(...prices),high=Math.max(...prices);
+ const price=low===high?money(low):money(low)+" – "+money(high);
+ const title=p.design_group_name||p.name;const id=Number(p.id);
+ return '<article class="card">'+galleryMarkup(p,true)+'<div class="cardContent"><small>'+productEscape(p.category)+'</small><h3><button type="button" class="alProductName" onclick="openProduct('+id+')">'+productEscape(title)+'</button></h3>'+
+ '<div class="priceRow"><strong class="price">'+price+'</strong><span class="stock">'+(available>0?available+" available":"Out of stock")+'</span></div>'+
+ (grouped?'<p class="alDesignCount">'+options.length+' designs · Choose your favourite</p>':'')+
+ '<button class="primary full" '+(available<1?'disabled':'')+' onclick="'+(grouped?'openProduct(Number(this.closest(\'.card\').querySelector(\'.alGallery\').dataset.selected))':'addToCart('+id+')')+'">'+(available<1?'Out of stock':grouped?'Choose design':'Add to cart')+'</button>'+
+ (p.customizable===true?'<a class="cardMessenger" href="'+productEscape(window.alponaMessengerUrl||'https://m.me/allartscreat')+'" target="_blank" rel="noopener noreferrer"><span>কাস্টম ডিজাইনের অনুরোধ</span><span aria-hidden="true">↗</span></a>':'<p class="readyMadeNote">রেডিমেড · ছবির ডিজাইনেই পাওয়া যাবে</p>')+'</div></article>';
+ }).join("");
 }
 function openProduct(id){
- const p=products().find(x=>x.id===id); if(!p)return;
-  // PostHog: track product view
-if (window.posthog) {
-  window.posthog.capture("product_viewed", {
-    product_id: p.id,
-    product_name: p.name,
-    category: p.category,
-    price: Number(p.price)
-  });
-}
-if (window.alponaTrack) {
-  window.alponaTrack("product_view", {
-    product_id: p.id,
-    product_name: p.name,
-    quantity: 1,
-    value: Number(p.price || 0)
-  });
-}
- document.getElementById("productDetails").innerHTML=`<div class="productDetailGrid"><img src="${p.image}" alt="${p.name}">
- <div><p class="kicker">${p.category}</p><h2>${p.name}</h2><h3 class="price">${money(p.price)}</h3><p>${p.description}</p><p class="stock">${p.stock} in stock</p>
- <div id="productCouponOffers" class="couponOffers"></div>
- <button class="primary full" ${p.stock<1?"disabled":""} onclick="addToCart(${p.id});closeModal('productModal')">Add to cart</button>
- <div id="productContactActions" class="productContactActions"></div></div></div>`;
- window.renderProductExtras?.(p);
- document.getElementById("productModal").classList.add("show");
+ const p=products().find(x=>Number(x.id)===Number(id));if(!p||p.active===false)return;
+ window.posthog?.capture("product_viewed",{product_id:p.id,product_name:p.name,category:p.category,price:Number(p.price)});
+ window.alponaTrack?.("product_view",{product_id:p.id,product_name:p.name,quantity:1,value:Number(p.price||0)});
+ const choices=designChoices(p);
+ const selector=choices.length>1?'<div class="alDesignPicker"><h4>Choose design</h4><div class="alDesignOptions">'+choices.map(x=>'<button type="button" class="alDesignOption" aria-pressed="'+(Number(x.id)===Number(p.id))+'" onclick="openProduct('+Number(x.id)+')"><img src="'+productEscape(x.image)+'" alt="" loading="lazy"><span>'+productEscape(x.design_label||x.name)+'</span><small>'+money(x.price)+(x.stock<1?' · Sold out':'')+'</small></button>').join("")+'</div></div>':'';
+ document.getElementById("productDetails").innerHTML='<div class="productDetailGrid">'+galleryMarkup(p)+'<div><p class="kicker">'+productEscape(p.category)+'</p><h2>'+productEscape(p.design_group_name||p.name)+'</h2><h3 class="price">'+money(p.price)+'</h3>'+selector+(p.design_label?'<p>Selected: <strong>'+productEscape(p.design_label)+'</strong></p>':'')+'<p>'+productEscape(p.description)+'</p><p class="stock">'+Math.max(0,p.stock)+' in stock</p><div id="productCouponOffers" class="couponOffers"></div><button class="primary full" '+(p.stock<1?'disabled':'')+' onclick="if(addToCart('+Number(p.id)+'))closeModal(\'productModal\')">'+(p.stock<1?'Out of stock':'Add to cart')+'</button><div id="productContactActions" class="productContactActions"></div></div></div>';
+ window.renderProductExtras?.(p);document.getElementById("productModal").classList.add("show");
 }
 function addToCart(id) {
 
@@ -71,7 +85,7 @@ function addToCart(id) {
     x => Number(x.id) === productId
   );
 
-  if (!p || Number(p.stock) < 1) {
+  if (!p || p.active === false || Number(p.stock) < 1) {
     toast("Product is unavailable");
     return;
   }
@@ -80,6 +94,7 @@ function addToCart(id) {
     x => Number(x.id) === productId
   );
 
+  if (item && Number(item.qty) >= Number(p.stock)) { toast("No more stock available for this design"); return false; }
   if (item) {
     item.qty++;
   } else {
@@ -109,6 +124,7 @@ if (window.alponaTrack) {
   });
 }
   renderCart();
+  return true;
 }
 
 function removeCart(id){
@@ -118,7 +134,7 @@ function removeCart(id){
 }
 function renderCart(){
  const ps=products(); let total=0,count=0;
- document.getElementById("cartItems").innerHTML=cart.length?cart.map(i=>{const p=ps.find(x=>Number(x.id)===Number(i.id));if(!p)return"";total+=p.price*i.qty;count+=i.qty;return `<div class="cartItem"><img src="${p.image}"><div><h4>${p.name}</h4><span>${i.qty} × ${money(p.price)}</span></div><button onclick="removeCart(${p.id})">×</button></div>`}).join(""):"<p>Your cart is empty.</p>";
+ document.getElementById("cartItems").innerHTML=cart.length?cart.map(i=>{const p=ps.find(x=>Number(x.id)===Number(i.id));if(!p)return"";total+=p.price*i.qty;count+=i.qty;return `<div class="cartItem"><img src="${productEscape(p.image)}" alt=""><div><h4>${productEscape(p.name)}</h4><span>${i.qty} × ${money(p.price)}</span></div><button onclick="removeCart(${p.id})">×</button></div>`}).join(""):"<p>Your cart is empty.</p>";
  document.getElementById("cartTotal").textContent=money(total);document.getElementById("cartCount").textContent=count;
 }
 function openCart(){document.getElementById("overlay").classList.add("show");document.getElementById("cartDrawer").classList.add("show")}
