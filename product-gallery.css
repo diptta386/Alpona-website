@@ -1,0 +1,27 @@
+
+.alGallery{position:relative;min-width:0;touch-action:pan-y;background:#f6efe3}
+.alPhotoMain{display:block;width:100%;padding:0;border:0;background:#f6efe3;cursor:pointer;overflow:hidden}
+.card .alPhotoMain img,.alGallery .alPhotoMain img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;transform:none;filter:none}
+.alGalleryDetail .alPhotoMain img{aspect-ratio:1/1;max-height:520px}
+.alPhotoArrow{position:absolute;top:42%;width:38px;height:38px;border:1px solid #e4d8cd;border-radius:50%;background:#fffdf8ed;color:#6f1f19;font:26px/1 Arial;cursor:pointer;z-index:2}
+.alPrev{left:9px}.alNext{right:9px}
+.alPhotoCount{position:absolute;right:10px;top:10px;background:#fffdf8e8;color:#4f1713;padding:4px 8px;border-radius:20px;font-size:12px;z-index:2}
+.alThumbs,.alDesignOptions{display:flex;gap:8px;overflow-x:auto;padding:10px 2px;scroll-snap-type:x proximity}
+.alThumbs button,.alDesignOption{flex:0 0 auto;scroll-snap-align:start;border:1px solid #dfd2c2;border-radius:6px;background:#fffdf8;color:#2c211c;cursor:pointer;padding:4px}
+.alThumbs button[aria-pressed=true],.alDesignOption[aria-pressed=true]{border:2px solid #6f1f19;box-shadow:0 0 0 1px #6f1f19}
+.alGallery .alThumbs img{display:block;width:58px;height:58px;object-fit:contain;aspect-ratio:1}
+.alDesignOption{width:105px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.alDesignOptions .alDesignOption img{width:100%;height:76px;object-fit:contain;aspect-ratio:1}
+.alDesignOption span,.alDesignOption small{font-size:12px;overflow-wrap:anywhere}
+.alProductName{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
+.alDesignCount{font-size:12px;color:#75685f}
+.alAdminGallery{display:grid;gap:10px;margin:12px 0}
+.alAdminGallery [hidden]{display:none!important}
+.alAdminPhotoList{display:grid;gap:8px}
+.alAdminPhoto{display:flex;gap:12px;align-items:start;border:1px solid #dfd2c2;border-radius:8px;padding:8px;background:#fffdf8}
+.alAdminPhoto>img{width:76px;height:84px;object-fit:contain}
+.alAdminPhoto>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
+.alAdminPhoto input{width:100%;min-width:0}
+.alAdminPhoto button{padding:6px 10px;font-size:11px}
+.alGallery button:focus-visible,.alDesignOption:focus-visible,.alProductName:focus-visible{outline:2px solid #6f1f19;outline-offset:2px}
+@media(max-width:760px){.alGalleryDetail .alPhotoMain img{max-height:420px}.alPhotoArrow{width:36px;height:36px}.alDesignOption{width:94px}}
