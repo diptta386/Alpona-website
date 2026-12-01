@@ -311,12 +311,14 @@
       pendingFiles.push(...files.map(file=>({file,label:"",stock:""})));drawPhotos();
     });
     document.getElementById("alPhotoMode").addEventListener("change",drawPhotos);
-    document.getElementById("alExistingGroup").addEventListener("change",drawPhotos);
+    document.getElementById("alExistingGroup").addEventListener("change",()=>{const key=document.getElementById("alExistingGroup").value;const p=products().find(x=>x.design_group===key);if(p){form.elements.name.value=p.design_group_name||p.name;form.elements.category.value=p.category;}drawPhotos();});
   }
   function drawPhotos(){
     clearPreviewUrls();const root=document.getElementById("alAdminPhotoList"),mode=document.getElementById("alPhotoMode").value;
     const form=document.getElementById("productForm"),editing=!!form.elements.id.value,group=document.getElementById("alExistingGroup").value;
     const variants=!editing&&(mode==="designs"||!!group);
+    form.elements.stock.disabled=variants;
+    if(variants)form.elements.stock.value="0";
     document.getElementById("alPhotoModeWrap").hidden=editing||!!group;
     document.getElementById("alExistingGroupWrap").hidden=editing;
     root.replaceChildren();
@@ -329,7 +331,7 @@
         const stock=document.createElement("input");stock.type="number";stock.min="0";stock.step="1";stock.placeholder="Stock for this design";stock.value=item.stock;stock.required=true;stock.setAttribute("aria-label","Stock for design "+(index+1));stock.oninput=()=>item.stock=stock.value;
         fields.append(name,stock);
       }else{
-        const title=document.createElement("span");title.textContent=(!isNew&&index===0)||(isNew&&!savedPhotos.length&&index===0)?"Cover photo":"Gallery photo";fields.append(title);
+        const title=document.createElement("span");title.textContent=(preferredFile?isNew&&preferredFile===item:(!isNew&&index===0)||(isNew&&!savedPhotos.length&&index===0))?"Cover photo":"Gallery photo";fields.append(title);
         if(index>0||isNew&&savedPhotos.length){const cover=document.createElement("button");cover.type="button";cover.textContent="Make cover";cover.className="secondary";cover.onclick=()=>{if(isNew){const first=pendingFiles.splice(index,1)[0];if(savedPhotos.length){const old=savedPhotos.splice(0);pendingFiles.unshift(first); // keep existing images, new cover via explicit marker
           savedPhotos.push(...old); preferredFile=first;
         }else{pendingFiles.unshift(first);preferredFile=null;}}else{savedPhotos.unshift(savedPhotos.splice(index,1)[0]);preferredFile=null;}drawPhotos();};fields.append(cover);}
