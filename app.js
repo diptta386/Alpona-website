@@ -85,7 +85,7 @@ function addToCart(id) {
     x => Number(x.id) === productId
   );
 
-  if (!p || Number(p.stock) < 1) {
+  if (!p || p.active === false || Number(p.stock) < 1) {
     toast("Product is unavailable");
     return;
   }
