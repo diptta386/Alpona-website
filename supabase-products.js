@@ -301,7 +301,7 @@
     const form=document.getElementById("productForm");if(!form||document.getElementById("alponaPhotoUpload"))return;
     const field=form.elements.image;const label=field.closest("label");label.style.display="none";
     const holder=document.createElement("div");holder.className="alAdminGallery";
-    holder.innerHTML='<label>Product photos <input id="alponaPhotoUpload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><small>Choose several photos together. Up to 10 images; maximum 2 MB each. The first gallery photo is the cover.</small><label id="alPhotoModeWrap">How should customers use these photos?<select id="alPhotoMode"><option value="gallery">Gallery — different views of one item</option><option value="designs">Design options — one purchasable design per photo</option></select></label><label id="alExistingGroupWrap">Add to an existing design collection (optional)<select id="alExistingGroup"><option value="">New collection / standalone</option></select></label><div id="alAdminPhotoList" class="alAdminPhotoList"></div><p id="alPhotoHelp" aria-live="polite"></p>';
+    holder.innerHTML='<label>Product photos <input id="alponaPhotoUpload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><small>Choose several photos together. Up to 10 images; maximum 2 MB each. The first gallery photo is the cover.</small><label id="alPhotoModeWrap">How should customers use these photos?<select id="alPhotoMode"><option value="gallery">Gallery — different views of one item</option><option value="designs">Design options — one purchasable design per photo</option></select></label><label id="alExistingGroupWrap">Add to an existing design collection (optional)<select id="alExistingGroup"><option value="">New collection / standalone</option></select></label><label id="alBaseDesignWrap" hidden>Name of existing design<input id="alBaseDesignName" maxlength="70" placeholder="e.g. Original red design"></label><div id="alAdminPhotoList" class="alAdminPhotoList"></div><p id="alPhotoHelp" aria-live="polite"></p>';
     label.insertAdjacentElement("afterend",holder);
     const input=document.getElementById("alponaPhotoUpload");
     input.addEventListener("change",()=>{
@@ -311,14 +311,14 @@
       pendingFiles.push(...files.map(file=>({file,label:"",stock:""})));drawPhotos();
     });
     document.getElementById("alPhotoMode").addEventListener("change",drawPhotos);
-    document.getElementById("alExistingGroup").addEventListener("change",()=>{const key=document.getElementById("alExistingGroup").value;const p=products().find(x=>x.design_group===key);if(p){form.elements.name.value=p.design_group_name||p.name;form.elements.category.value=p.category;}drawPhotos();});
+    document.getElementById("alExistingGroup").addEventListener("change",()=>{const key=document.getElementById("alExistingGroup").value;const p=key.startsWith("existing:")?products().find(x=>Number(x.id)===Number(key.slice(9))):products().find(x=>x.design_group===key);if(p){form.elements.name.value=p.design_group_name||p.name;form.elements.category.value=p.category;for(const k of ["price","cost","weight_kg","description"])form.elements[k].value=p[k]??"";form.elements.customizable.checked=p.customizable===true;}document.getElementById("alBaseDesignName").value="";drawPhotos();});
   }
   function drawPhotos(){
     clearPreviewUrls();const root=document.getElementById("alAdminPhotoList"),mode=document.getElementById("alPhotoMode").value;
     const form=document.getElementById("productForm"),editing=!!form.elements.id.value,group=document.getElementById("alExistingGroup").value;
     const variants=!editing&&(mode==="designs"||!!group);
     form.elements.stock.disabled=variants;
-    if(variants)form.elements.stock.value="0";
+    const baseWrap=document.getElementById("alBaseDesignWrap");baseWrap.hidden=editing||!group.startsWith("existing:");document.getElementById("alBaseDesignName").required=!baseWrap.hidden;
     document.getElementById("alPhotoModeWrap").hidden=editing||!!group;
     document.getElementById("alExistingGroupWrap").hidden=editing;
     root.replaceChildren();
@@ -332,7 +332,7 @@
         fields.append(name,stock);
       }else{
         const title=document.createElement("span");title.textContent=(preferredFile?isNew&&preferredFile===item:(!isNew&&index===0)||(isNew&&!savedPhotos.length&&index===0))?"Cover photo":"Gallery photo";fields.append(title);
-        if(index>0||isNew&&savedPhotos.length){const cover=document.createElement("button");cover.type="button";cover.textContent="Make cover";cover.className="secondary";cover.onclick=()=>{if(isNew){const first=pendingFiles.splice(index,1)[0];if(savedPhotos.length){const old=savedPhotos.splice(0);pendingFiles.unshift(first); // keep existing images, new cover via explicit marker
+        if(index>0||isNew&&savedPhotos.length||(!isNew&&preferredFile)){const cover=document.createElement("button");cover.type="button";cover.textContent="Make cover";cover.className="secondary";cover.onclick=()=>{if(isNew){const first=pendingFiles.splice(index,1)[0];if(savedPhotos.length){const old=savedPhotos.splice(0);pendingFiles.unshift(first); // keep existing images, new cover via explicit marker
           savedPhotos.push(...old); preferredFile=first;
         }else{pendingFiles.unshift(first);preferredFile=null;}}else{savedPhotos.unshift(savedPhotos.splice(index,1)[0]);preferredFile=null;}drawPhotos();};fields.append(cover);}
       }
@@ -359,7 +359,7 @@
     document.getElementById("alponaPhotoUpload").value="";
     document.getElementById("alPhotoMode").value="gallery";
     const groups=new Map();products().filter(x=>x.active!==false&&x.design_group).forEach(x=>groups.set(x.design_group,x.design_group_name||x.name));
-    const select=document.getElementById("alExistingGroup");select.replaceChildren(new Option("New collection / standalone",""));groups.forEach((name,key)=>select.add(new Option(name,key)));select.value="";
+    const select=document.getElementById("alExistingGroup");select.replaceChildren(new Option("New collection / standalone",""));groups.forEach((name,key)=>select.add(new Option(name,key)));products().filter(x=>x.active!==false&&!x.design_group).forEach(x=>select.add(new Option("Add designs to: "+x.name,"existing:"+x.id)));select.value="";document.getElementById("alBaseDesignName").value="";
     drawPhotos();
   };
   window.saveProduct=async function(event){
@@ -367,14 +367,18 @@
     const form=event.target,fd=new FormData(form),id=Number(fd.get("id"))||null;
     const old=id?products().find(p=>Number(p.id)===id):null;
     const groupKey=document.getElementById("alExistingGroup")?.value||"";
-    const selectedGroup=groupKey?products().find(p=>p.design_group===groupKey):null;
+    const existingBase=groupKey.startsWith("existing:")?products().find(p=>Number(p.id)===Number(groupKey.slice(9))&&!p.design_group):null;
+    const selectedGroup=existingBase||(groupKey?products().find(p=>p.design_group===groupKey):null);
+    const existingLabel=String(document.getElementById("alBaseDesignName")?.value||"").trim();
     const variants=!id&&(document.getElementById("alPhotoMode")?.value==="designs"||!!selectedGroup);
     const name=String(fd.get("name")||"").trim();
     const button=form.querySelector("button.primary");const uploads=[];
-    let saved=false;
+    let saved=false,dbWriteStarted=false;
     try{
       if(id&&!old)throw new Error("Product no longer available. Reopen the form.");
+      if(groupKey&&!selectedGroup)throw new Error("Collection changed. Reopen the form.");
       if(variants){
+        if(existingBase&&(!existingLabel||pendingFiles.some(x=>x.label.trim().toLowerCase()===existingLabel.toLowerCase())))throw new Error("Give the existing design a unique name.");
         if(!pendingFiles.length)throw new Error("Select at least one design photo.");
         if(pendingFiles.some(x=>!x.label.trim()||x.stock===""||!Number.isInteger(Number(x.stock))||Number(x.stock)<0))throw new Error("Enter a name and stock quantity for every design.");
         if(new Set(pendingFiles.map(x=>x.label.trim().toLowerCase())).size!==pendingFiles.length)throw new Error("Use different names for each design.");
@@ -388,17 +392,18 @@
       for(const item of pendingFiles)uploads.push(await uploadProductImage(item.file));
       button.textContent="Saving product…";
       if(variants){
-        const group=selectedGroup?groupKey:crypto.randomUUID(),title=selectedGroup?(selectedGroup.design_group_name||selectedGroup.name):name;
+        const group=existingBase?crypto.randomUUID():selectedGroup?groupKey:crypto.randomUUID(),title=selectedGroup?(selectedGroup.design_group_name||selectedGroup.name):name;
+        if(existingBase){dbWriteStarted=true;const result=await db.from("products").update({design_group:group,design_group_name:title,design_label:existingLabel,name:title+" — "+existingLabel}).eq("id",existingBase.id).is("design_group",null).select("id").single();if(result.error)throw result.error;}
         const records=pendingFiles.map((x,i)=>({...base,name:title+" — "+x.label.trim(),stock:Number(x.stock),image_url:uploads[i].url,gallery_images:[],design_group:group,design_group_name:title,design_label:x.label.trim()}));
-        const {error}=await db.from("products").insert(records);if(error)throw error;
+        dbWriteStarted=true;const {error}=await db.from("products").insert(records);if(error)throw error;
       }else{
         const urls=[...savedPhotos,...uploads.map(x=>x.url)];
         if(preferredFile){const index=pendingFiles.indexOf(preferredFile);if(index>=0){const url=uploads[index].url;urls.splice(urls.indexOf(url),1);urls.unshift(url);}}
         const record={...base,image_url:urls[0],gallery_images:urls.slice(1),design_group:old?.design_group||null,design_group_name:old?.design_group_name||null,design_label:old?.design_label||null};
-        const result=id?await db.from("products").update(record).eq("id",id):await db.from("products").insert(record);if(result.error)throw result.error;
+        dbWriteStarted=true;const result=id?await db.from("products").update(record).eq("id",id):await db.from("products").insert(record);if(result.error)throw result.error;
       }
       saved=true;closeModal("productFormModal");clearPreviewUrls();savedPhotos=[];pendingFiles=[];preferredFile=null;toast("Product photos saved");await refreshSupabaseProducts();
-    }catch(error){console.error(error);if(!saved&&uploads.length){try{await db.storage.from(BUCKET).remove(uploads.map(x=>x.path));}catch(e){console.warn(e);}}alert(error.message||"Could not save product.");}
+    }catch(error){console.error(error);if(!saved&&!dbWriteStarted&&uploads.length){try{await db.storage.from(BUCKET).remove(uploads.map(x=>x.path));}catch(e){console.warn(e);}}alert((error.message||"Could not save product.")+(dbWriteStarted&&!saved?" Check the product list before retrying.":""));if(dbWriteStarted&&!saved)await refreshSupabaseProducts();}
     finally{saving=false;button.disabled=false;button.textContent="Save Product";}
   };
 
