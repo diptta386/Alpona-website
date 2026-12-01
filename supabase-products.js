@@ -28,6 +28,10 @@
 
       // Your old website expects "image"
       image: p.image_url || "assets/logo.jpeg",
+      gallery_images: Array.isArray(p.gallery_images) ? p.gallery_images : [],
+      design_group: p.design_group || null,
+      design_group_name: p.design_group_name || null,
+      design_label: p.design_label || null,
 
       active: p.active !== false
     };
@@ -99,6 +103,7 @@
     saveProductCache(rows);
 
     renderProducts();
+    renderCart();
 
     renderAdminProducts(rows);
 
@@ -288,449 +293,112 @@
   // Add real image uploader
   // -----------------------------------
 
-  function ensureSupabaseUploader() {
-
-    const form =
-      document.getElementById("productForm");
-
-    if (!form) return;
-
-
-    /*
-      Your image-upload-patch already
-      creates this input.
-    */
-
-    if (
-      document.getElementById(
-        "alponaPhotoUpload"
-      )
-    ) {
-
-      return;
-    }
-
-
-    const imageField =
-      form.elements["image"];
-
-
-    if (!imageField) return;
-
-
-    const label =
-      imageField.closest("label");
-
-
-    if (!label) return;
-
-
-    imageField.style.display =
-      "none";
-
-
-    const holder =
-      document.createElement("div");
-
-
-    holder.innerHTML = `
-
-      <input
-        id="alponaPhotoUpload"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        style="
-          width:100%;
-          padding:10px;
-          border:1px solid #d7c7b2;
-          background:white;
-          margin-top:8px;
-        "
-      >
-
-      <div
-        style="
-          font:11px Arial;
-          color:#74685f;
-          margin-top:6px;
-        "
-      >
-        Upload JPG, PNG or WEBP
-      </div>
-
-      <div
-        id="supabaseImagePreviewWrap"
-        style="
-          display:none;
-          margin-top:10px;
-        "
-      >
-
-        <img
-          id="supabaseImagePreview"
-          style="
-            width:130px;
-            height:130px;
-            object-fit:cover;
-            border:1px solid #ddd;
-          "
-        >
-
-      </div>
-
-    `;
-
-
-    label.appendChild(holder);
-
-
-    document
-      .getElementById(
-        "alponaPhotoUpload"
-      )
-      .addEventListener(
-        "change",
-        function () {
-
-          const file =
-            this.files &&
-            this.files[0];
-
-
-          if (!file) return;
-
-
-          const preview =
-            document.getElementById(
-              "supabaseImagePreview"
-            );
-
-
-          const wrap =
-            document.getElementById(
-              "supabaseImagePreviewWrap"
-            );
-
-
-          if (
-            preview &&
-            wrap
-          ) {
-
-            preview.src =
-              URL.createObjectURL(file);
-
-            wrap.style.display =
-              "block";
-
-          }
-
-        }
-      );
-
+  let savedPhotos=[], pendingFiles=[], previewUrls=[], saving=false;
+  const MAX_PHOTOS=10;
+  const esc=productEscape;
+  function clearPreviewUrls(){previewUrls.forEach(u=>URL.revokeObjectURL(u));previewUrls=[];}
+  function ensureSupabaseUploader(){
+    const form=document.getElementById("productForm");if(!form||document.getElementById("alponaPhotoUpload"))return;
+    const field=form.elements.image;const label=field.closest("label");label.style.display="none";
+    const holder=document.createElement("div");holder.className="alAdminGallery";
+    holder.innerHTML='<label>Product photos <input id="alponaPhotoUpload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><small>Choose several photos together. Up to 10 images; maximum 2 MB each. The first gallery photo is the cover.</small><label id="alPhotoModeWrap">How should customers use these photos?<select id="alPhotoMode"><option value="gallery">Gallery — different views of one item</option><option value="designs">Design options — one purchasable design per photo</option></select></label><label id="alExistingGroupWrap">Add to an existing design collection (optional)<select id="alExistingGroup"><option value="">New collection / standalone</option></select></label><div id="alAdminPhotoList" class="alAdminPhotoList"></div><p id="alPhotoHelp" aria-live="polite"></p>';
+    label.insertAdjacentElement("afterend",holder);
+    const input=document.getElementById("alponaPhotoUpload");
+    input.addEventListener("change",()=>{
+      const files=Array.from(input.files||[]);input.value="";
+      if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)){alert("Use JPG, PNG or WebP photos smaller than 2 MB each.");return;}
+      if(savedPhotos.length+pendingFiles.length+files.length>MAX_PHOTOS){alert("Maximum 10 photos per save. Remove some first.");return;}
+      pendingFiles.push(...files.map(file=>({file,label:"",stock:""})));drawPhotos();
+    });
+    document.getElementById("alPhotoMode").addEventListener("change",drawPhotos);
+    document.getElementById("alExistingGroup").addEventListener("change",drawPhotos);
   }
-
-
-
-  // -----------------------------------
-  // Upload image to Supabase Storage
-  // -----------------------------------
-
-  async function uploadProductImage(file) {
-
-    if (!file) return null;
-
-
-    const extension =
-      file.name
-        .split(".")
-        .pop()
-        .toLowerCase();
-
-
-    const safeName =
-      file.name
-        .replace(
-          /[^a-zA-Z0-9._-]/g,
-          "-"
-        );
-
-
-    const path =
-      "products/" +
-      Date.now() +
-      "-" +
-      safeName;
-
-
-    const { error } =
-      await db.storage
-        .from(BUCKET)
-        .upload(
-          path,
-          file,
-          {
-            cacheControl: "3600",
-            upsert: false
-          }
-        );
-
-
-    if (error) {
-
-      console.error(
-        "Image upload error:",
-        error
-      );
-
-      throw new Error(
-        "Could not upload image."
-      );
-
-    }
-
-
-    const { data } =
-      db.storage
-        .from(BUCKET)
-        .getPublicUrl(path);
-
-
-    return {
-      url: data.publicUrl,
-      path: path
+  function drawPhotos(){
+    clearPreviewUrls();const root=document.getElementById("alAdminPhotoList"),mode=document.getElementById("alPhotoMode").value;
+    const form=document.getElementById("productForm"),editing=!!form.elements.id.value,group=document.getElementById("alExistingGroup").value;
+    const variants=!editing&&(mode==="designs"||!!group);
+    document.getElementById("alPhotoModeWrap").hidden=editing||!!group;
+    document.getElementById("alExistingGroupWrap").hidden=editing;
+    root.replaceChildren();
+    const draw=(item,index,isNew)=>{
+      const row=document.createElement("div");row.className="alAdminPhoto";
+      const image=document.createElement("img");image.alt="";image.src=isNew?URL.createObjectURL(item.file):item;if(isNew)previewUrls.push(image.src);row.append(image);
+      const fields=document.createElement("div");row.append(fields);
+      if(variants&&isNew){
+        const name=document.createElement("input");name.placeholder="Design name (e.g. Red lotus)";name.value=item.label;name.required=true;name.maxLength=70;name.setAttribute("aria-label","Design name "+(index+1));name.oninput=()=>item.label=name.value;
+        const stock=document.createElement("input");stock.type="number";stock.min="0";stock.step="1";stock.placeholder="Stock for this design";stock.value=item.stock;stock.required=true;stock.setAttribute("aria-label","Stock for design "+(index+1));stock.oninput=()=>item.stock=stock.value;
+        fields.append(name,stock);
+      }else{
+        const title=document.createElement("span");title.textContent=(!isNew&&index===0)||(isNew&&!savedPhotos.length&&index===0)?"Cover photo":"Gallery photo";fields.append(title);
+        if(index>0||isNew&&savedPhotos.length){const cover=document.createElement("button");cover.type="button";cover.textContent="Make cover";cover.className="secondary";cover.onclick=()=>{if(isNew){const first=pendingFiles.splice(index,1)[0];if(savedPhotos.length){const old=savedPhotos.splice(0);pendingFiles.unshift(first); // keep existing images, new cover via explicit marker
+          savedPhotos.push(...old); preferredFile=first;
+        }else{pendingFiles.unshift(first);preferredFile=null;}}else{savedPhotos.unshift(savedPhotos.splice(index,1)[0]);preferredFile=null;}drawPhotos();};fields.append(cover);}
+      }
+      const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.onclick=()=>{if(isNew){if(preferredFile===item)preferredFile=null;pendingFiles.splice(index,1);}else savedPhotos.splice(index,1);drawPhotos();};fields.append(remove);root.append(row);
     };
-
+    savedPhotos.forEach((item,i)=>draw(item,i,false));pendingFiles.forEach((item,i)=>draw(item,i,true));
+    document.getElementById("alPhotoHelp").textContent=variants?"Each uploaded photo becomes its own design with its own stock and product ID. The selling price, cost and weight above apply initially to each design; edit each separately later.":preferredFile?"The selected new photo will be the cover. Existing photos are retained.":"Photos show the same item. Existing photos stay unless removed.";
   }
-
-
-
-  // -----------------------------------
-  // Edit / Add Product
-  // -----------------------------------
-
-  const oldOpenProductForm =
-    window.openProductForm;
-
-
-  window.openProductForm =
-    function (id) {
-
-      oldOpenProductForm(id);
-      const customField = document.getElementById("productForm")?.elements.customizable;
-      if (customField) customField.checked = id ? products().find(p => Number(p.id) === Number(id))?.customizable === true : false;
-
-      ensureSupabaseUploader();
-
-
-      const uploader =
-        document.getElementById(
-          "alponaPhotoUpload"
-        );
-
-
-      if (uploader) {
-
-        uploader.value = "";
-
-      }
-
+  let preferredFile=null;
+  async function uploadProductImage(file){
+    const path="products/"+crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+    const {error}=await db.storage.from(BUCKET).upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+    if(error)throw new Error("Could not upload "+file.name+": "+error.message);
+    const {data}=db.storage.from(BUCKET).getPublicUrl(path);
+    return {url:data.publicUrl,path};
+  }
+  const oldOpenProductForm=window.openProductForm;
+  window.openProductForm=function(id){
+    if(saving)return;
+    oldOpenProductForm(id);ensureSupabaseUploader();
+    const p=id?products().find(x=>Number(x.id)===Number(id)):null;
+    const form=document.getElementById("productForm");form.elements.customizable.checked=p?.customizable===true;
+    savedPhotos=p?productPhotos(p):[];pendingFiles=[];preferredFile=null;
+    document.getElementById("alponaPhotoUpload").value="";
+    document.getElementById("alPhotoMode").value="gallery";
+    const groups=new Map();products().filter(x=>x.active!==false&&x.design_group).forEach(x=>groups.set(x.design_group,x.design_group_name||x.name));
+    const select=document.getElementById("alExistingGroup");select.replaceChildren(new Option("New collection / standalone",""));groups.forEach((name,key)=>select.add(new Option(name,key)));select.value="";
+    drawPhotos();
   };
-
-
-
-  // -----------------------------------
-  // SAVE PRODUCT TO SUPABASE
-  // -----------------------------------
-
-  window.saveProduct =
-    async function (event) {
-
-      event.preventDefault();
-
-
-      const form =
-        event.target;
-
-
-      const fd =
-        new FormData(form);
-
-
-      const id =
-        Number(fd.get("id")) || null;
-
-
-      const uploader =
-        document.getElementById(
-          "alponaPhotoUpload"
-        );
-
-
-      const file =
-        uploader &&
-        uploader.files
-          ? uploader.files[0]
-          : null;
-
-
-      let imageUrl = null;
-
-
-      /*
-        If editing, keep current image
-        unless owner uploads a new one.
-      */
-
-      if (id) {
-
-        const cached =
-          products()
-            .find(
-              p => p.id === id
-            );
-
-
-        if (cached) {
-
-          imageUrl =
-            cached.image;
-
-        }
-
+  window.saveProduct=async function(event){
+    event.preventDefault();if(saving)return;
+    const form=event.target,fd=new FormData(form),id=Number(fd.get("id"))||null;
+    const old=id?products().find(p=>Number(p.id)===id):null;
+    const groupKey=document.getElementById("alExistingGroup")?.value||"";
+    const selectedGroup=groupKey?products().find(p=>p.design_group===groupKey):null;
+    const variants=!id&&(document.getElementById("alPhotoMode")?.value==="designs"||!!selectedGroup);
+    const name=String(fd.get("name")||"").trim();
+    const button=form.querySelector("button.primary");const uploads=[];
+    let saved=false;
+    try{
+      if(id&&!old)throw new Error("Product no longer available. Reopen the form.");
+      if(variants){
+        if(!pendingFiles.length)throw new Error("Select at least one design photo.");
+        if(pendingFiles.some(x=>!x.label.trim()||x.stock===""||!Number.isInteger(Number(x.stock))||Number(x.stock)<0))throw new Error("Enter a name and stock quantity for every design.");
+        if(new Set(pendingFiles.map(x=>x.label.trim().toLowerCase())).size!==pendingFiles.length)throw new Error("Use different names for each design.");
+        if(selectedGroup&&pendingFiles.some(x=>products().some(p=>p.design_group===groupKey&&String(p.design_label||"").toLowerCase()===x.label.trim().toLowerCase())))throw new Error("A design with that name already exists in this collection.");
+        if(selectedGroup&&selectedGroup.category!==String(fd.get("category")))throw new Error("Use the existing collection's category.");
       }
-
-
-      try {
-
-        if (file) {
-
-          const upload =
-            await uploadProductImage(
-              file
-            );
-
-
-          imageUrl =
-            upload.url;
-
-        }
-
-
-        const record = {
-          customizable: fd.get("customizable") === "on",
-
-          name:
-            fd.get("name"),
-
-          category:
-            fd.get("category"),
-
-          description:
-            fd.get("description"),
-
-          price:
-            Number(
-              fd.get("price")
-            ),
-
-          cost:
-            Number(
-              fd.get("cost")
-            ),
-
-          stock:
-            Number(
-              fd.get("stock")
-            ),
-weight_kg:
-  Math.max(
-    0.5,
-    Number(
-      fd.get("weight_kg") || 0.5
-    )
-  ),
-          image_url:
-            imageUrl ||
-            "assets/logo.jpeg",
-
-          active: true
-
-        };
-
-
-        let error;
-
-
-        if (id) {
-
-          const result =
-            await db
-              .from("products")
-              .update(record)
-              .eq("id", id);
-
-
-          error =
-            result.error;
-
-        } else {
-
-          const result =
-            await db
-              .from("products")
-              .insert(record);
-
-
-          error =
-            result.error;
-
-        }
-
-
-        if (error) {
-
-          console.error(
-            "Product save error:",
-            error
-          );
-
-          alert(
-            "Could not save the product."
-          );
-
-          return;
-
-        }
-
-
-        closeModal(
-          "productFormModal"
-        );
-
-
-        toast(
-          "Product saved"
-        );
-
-
-        await refreshSupabaseProducts();
-
-
-      } catch (error) {
-
-        console.error(error);
-
-        alert(
-          error.message ||
-          "Could not save product."
-        );
-
+      if(!variants&&!savedPhotos.length&&!pendingFiles.length)throw new Error("Add at least one photo.");
+      if(!name)throw new Error("Enter a product name.");
+      saving=true;button.disabled=true;button.textContent="Uploading photos…";
+      const base={customizable:fd.get("customizable")==="on",name,category:String(fd.get("category")),description:String(fd.get("description")),price:Number(fd.get("price")),cost:Number(fd.get("cost")),stock:Number(fd.get("stock")),weight_kg:Math.max(.5,Number(fd.get("weight_kg")||.5)),active:old?old.active!==false:true};
+      for(const item of pendingFiles)uploads.push(await uploadProductImage(item.file));
+      button.textContent="Saving product…";
+      if(variants){
+        const group=selectedGroup?groupKey:crypto.randomUUID(),title=selectedGroup?(selectedGroup.design_group_name||selectedGroup.name):name;
+        const records=pendingFiles.map((x,i)=>({...base,name:title+" — "+x.label.trim(),stock:Number(x.stock),image_url:uploads[i].url,gallery_images:[],design_group:group,design_group_name:title,design_label:x.label.trim()}));
+        const {error}=await db.from("products").insert(records);if(error)throw error;
+      }else{
+        const urls=[...savedPhotos,...uploads.map(x=>x.url)];
+        if(preferredFile){const index=pendingFiles.indexOf(preferredFile);if(index>=0){const url=uploads[index].url;urls.splice(urls.indexOf(url),1);urls.unshift(url);}}
+        const record={...base,image_url:urls[0],gallery_images:urls.slice(1),design_group:old?.design_group||null,design_group_name:old?.design_group_name||null,design_label:old?.design_label||null};
+        const result=id?await db.from("products").update(record).eq("id",id):await db.from("products").insert(record);if(result.error)throw result.error;
       }
-
+      saved=true;closeModal("productFormModal");clearPreviewUrls();savedPhotos=[];pendingFiles=[];preferredFile=null;toast("Product photos saved");await refreshSupabaseProducts();
+    }catch(error){console.error(error);if(!saved&&uploads.length){try{await db.storage.from(BUCKET).remove(uploads.map(x=>x.path));}catch(e){console.warn(e);}}alert(error.message||"Could not save product.");}
+    finally{saving=false;button.disabled=false;button.textContent="Save Product";}
   };
-
-
 
   // -----------------------------------
   // DELETE PRODUCT FROM SUPABASE
