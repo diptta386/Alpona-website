@@ -61,3 +61,15 @@
 .noboPage .noboProfileArt{background:linear-gradient(145deg,#e2ede7,#b8d1cc);padding:clamp(28px,5vw,65px);min-height:360px}
 .noboPage .noboProfileImage{display:block;width:min(100%,280px);height:auto;aspect-ratio:280/373;box-shadow:0 16px 45px #25413b30;border-radius:5px}
 @media(max-width:760px){.visualEdit .noboProfileCard{grid-template-columns:1fr;gap:24px;min-height:0}.visualEdit .noboProfileCard .noboProfileThumb{grid-column:1;grid-row:1;width:min(100%,190px)}.visualEdit .noboProfileCard .visualOverlay{grid-column:1;grid-row:2}.noboPage .noboProfileArt{min-height:0}.noboPage .noboProfileImage{width:min(100%,230px)}}
+
+/* NOBO is the first full-width collection, followed by the original product tiles. */
+.visualEdit.noboFirstCollections{grid-template-rows:auto 340px 340px}
+.visualEdit.noboFirstCollections>.noboProfileCard{grid-column:1/-1;grid-row:1}
+.visualEdit.noboFirstCollections>.visualCardLarge{grid-column:1;grid-row:2/4}
+.visualEdit.noboFirstCollections>.visualCard:nth-child(3){grid-column:2;grid-row:2}
+.visualEdit.noboFirstCollections>.visualCard:nth-child(4){grid-column:2;grid-row:3}
+@media(max-width:760px){
+ .visualEdit.noboFirstCollections{grid-template-columns:1fr;grid-template-rows:auto 500px 360px 360px}
+ .visualEdit.noboFirstCollections>.visualCard:nth-child(n){grid-column:1;grid-row:auto}
+}
+@media(max-width:480px){.visualEdit.noboFirstCollections{grid-template-rows:auto 450px 320px 320px}}
