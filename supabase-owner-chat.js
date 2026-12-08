@@ -1,6 +1,7 @@
 (function () {
 
   let selectedChatSession = null;
+  const safeText = value => String(value??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 
   async function loadOwnerChats() {
@@ -94,8 +95,7 @@
 
                 <b>
                   ${
-                    chat.customer_name ||
-                    "Customer"
+                    safeText(chat.customer_name || "Customer")
                   }
                 </b>
 
@@ -103,8 +103,7 @@
 
                 <small>
                   ${
-                    chat.customer_phone ||
-                    "No phone provided"
+                    safeText(chat.customer_phone || "No phone provided")
                   }
                 </small>
 
@@ -122,7 +121,7 @@
 
               <div>
 
-                <b>${status}</b>
+                <b>${safeText(status)}</b>
 
                 <br><br>
 
@@ -130,7 +129,7 @@
                   class="primary"
                   onclick="
                     openOwnerChat(
-                      '${chat.id}'
+                      '${String(chat.id).replace(/[^a-f0-9-]/gi,"")}'
                     )
                   "
                 >
@@ -392,7 +391,7 @@
 
             <br>
 
-            ${msg.message}
+            ${safeText(msg.message)}
 
             <br>
 
