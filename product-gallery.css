@@ -25,3 +25,14 @@
 .alAdminPhoto button{padding:6px 10px;font-size:11px}
 .alGallery button:focus-visible,.alDesignOption:focus-visible,.alProductName:focus-visible{outline:2px solid #6f1f19;outline-offset:2px}
 @media(max-width:760px){.alGalleryDetail .alPhotoMain img{max-height:420px}.alPhotoArrow{width:36px;height:36px}.alDesignOption{width:94px}}
+
+/* Per-design pricing and fulfilment fields in the owner form. */
+#productForm .two[hidden]{display:none!important}
+.alAdminVariant{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:start;padding:12px}
+.alAdminVariant>img{width:90px;height:112px;object-fit:contain;border-radius:4px}
+.alAdminVariant>.alVariantFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}
+.alVariantFields label{margin:0;min-width:0;font-size:12px;line-height:1.4}
+.alVariantFields input{margin-top:4px;box-sizing:border-box;width:100%;min-width:0}
+.alVariantHeading,.alVariantFields label:first-of-type{grid-column:1/-1}
+.alVariantFields>button{justify-self:start;grid-column:1/-1}
+@media(max-width:480px){.alAdminVariant{grid-template-columns:1fr}.alAdminVariant>img{width:100%;height:145px}.alVariantFields input{font-size:16px}}
