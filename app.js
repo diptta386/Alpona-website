@@ -5,23 +5,24 @@ const DEFAULT_PRODUCTS=[
 ];
 
 function get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
-function set(key,val){localStorage.setItem(key,JSON.stringify(val))}
-if (!localStorage.getItem("alpona_products_cache_fixed")) {
+function set(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(e){}}
+try{if (!localStorage.getItem("alpona_products_cache_fixed")) {
   localStorage.removeItem("alpona_products");
   localStorage.removeItem("alpona_cart");
   localStorage.setItem("alpona_products_cache_fixed", "yes");
 }
 if(!localStorage.getItem("alpona_orders"))set("alpona_orders",[]);
-if(!localStorage.getItem("alpona_expenses"))set("alpona_expenses",[]);
+if(!localStorage.getItem("alpona_expenses"))set("alpona_expenses",[]);}catch(e){}
 let cart=get("alpona_cart",[]);
 
 const money=n=>"৳"+Number(n||0).toLocaleString();
 function toast(t){const x=document.getElementById("toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),1800)}
 function closeModal(id){if(id==="productModal"){closeProductDialog();return;}document.getElementById(id).classList.remove("show")}
 
-let alponaPrivateProducts=null;
-function products(){return alponaPrivateProducts||get("alpona_products",[])}
-try{const cached=get("alpona_products",[]);set("alpona_products",cached.filter(p=>p.active!==false).map(({cost,...p})=>p));}catch(e){localStorage.removeItem("alpona_products");}
+let alponaPrivateProducts=null,alponaPublicProducts=null;
+function products(){return alponaPrivateProducts||alponaPublicProducts||get("alpona_products",[])}
+window.alponaSetPublicProducts=function(rows){alponaPublicProducts=rows;set("alpona_products",rows);renderProducts();renderCart();};
+try{const cached=get("alpona_products",[]);set("alpona_products",cached.filter(p=>p.active!==false).map(({cost,...p})=>p));}catch(e){try{localStorage.removeItem("alpona_products");}catch(_){}}
 function productEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function productDisplayName(p){const label=String(p.design_label||"").trim();if(label)return label;const name=String(p.name||"").trim(),group=String(p.design_group_name||"").trim();return group&&name.startsWith(group+" — ")?name.slice(group.length+3).trim():name;}
 function productPhotos(p){return [...new Set([p.image,...(Array.isArray(p.gallery_images)?p.gallery_images:[])].filter(Boolean))];}
@@ -34,7 +35,7 @@ function galleryMarkup(p,card=false,photoIndex=null){
  const deck=photoDeck(p,card);const index=photoIndex!==null&&deck[photoIndex]?.id===Number(p.id)?photoIndex:Math.max(0,deck.findIndex(x=>x.id===Number(p.id)));const first=deck[index]||{url:"assets/logo.jpeg",id:Number(p.id)};
  const alt=productEscape(productDisplayName(p));
  return '<div class="alGallery '+(card?'alGalleryCard':'alGalleryDetail')+'" data-product="'+Number(p.id)+'" data-card="'+(card?'1':'0')+'" data-index="'+index+'" data-selected="'+first.id+'">'+
- '<button type="button" class="alPhotoMain" '+(card?'onclick="openProduct(Number(this.parentElement.dataset.selected))"':'aria-label="View full product image" onclick="openGalleryImage(this)"')+'><img src="'+productEscape(first.url)+'" alt="'+alt+'" loading="lazy" decoding="async"></button>'+
+ '<button type="button" class="alPhotoMain" '+(card?'onclick="openProduct(Number(this.parentElement.dataset.selected))"':'aria-label="View full product image" onclick="openGalleryImage(this)"')+'><img src="'+productEscape(first.url)+'" alt="'+alt+'" loading="eager" decoding="async"></button>'+
  (deck.length>1?'<button type="button" class="alPhotoArrow alPrev" aria-label="Previous photo" onclick="moveGallery(this.parentElement,-1)">‹</button><button type="button" class="alPhotoArrow alNext" aria-label="Next photo" onclick="moveGallery(this.parentElement,1)">›</button><span class="alPhotoCount" aria-live="polite">'+(index+1)+' / '+deck.length+'</span>':'')+
  (!card&&deck.length>1?'<div class="alThumbs">'+deck.map((x,i)=>'<button type="button" aria-label="Photo '+(i+1)+'" aria-pressed="'+(i===index)+'" onclick="setGallery(this.closest(\'.alGallery\'),'+i+')"><img src="'+productEscape(x.url)+'" alt="" loading="lazy"></button>').join("")+'</div>':'')+'</div>';
 }

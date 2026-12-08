@@ -33,6 +33,8 @@
 
     elements.forEach((element, index) => {
       if (element.classList.contains("reveal-ready")) return;
+      // Product cards must be visible even if an animation callback never runs.
+      if(element.classList.contains("card")){element.classList.add("is-visible");return;}
       element.classList.add("reveal-ready");
       element.dataset.revealDelay = String((index % 4) + 1);
       observer.observe(element);
