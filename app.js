@@ -46,7 +46,7 @@ function setGallery(root,index){
   if(price)price.textContent=money(selected.price);if(stock)stock.textContent=selected.stock>0?selected.stock+" available":"Out of stock";
   if(label)label.textContent=selected.design_label||selected.name;
  }
- root.querySelector(".alPhotoMain img").src=deck[index].url;
+ const img=root.querySelector(".alPhotoMain img");img.src=deck[index].url;img.alt=selected.name;
  const count=root.querySelector(".alPhotoCount");if(count)count.textContent=(index+1)+" / "+deck.length;
  root.querySelectorAll(".alThumbs button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
 }
