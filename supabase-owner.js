@@ -491,12 +491,12 @@ if (
           </tr>
 
           ${orders.map(o => `
-            <tr data-order-status="${o.status}">
+            <tr data-order-status="${escapeHtml(o.status)}">
               <td>
                 <b>${escapeHtml(o.order_number)}</b><br>
                 <span class="muted">
                   ${new Date(o.created_at).toLocaleString()}
-                </span>
+                </span><br><span class="muted">Telegram: ${o.telegram_notified_at ? "Sent" : Number(o.telegram_attempts||0)>=6 ? "Delivery failed — check connection" : o.telegram_notification_error ? "Retry queued" : "Pending"}</span>
               </td>
 
               <td>
