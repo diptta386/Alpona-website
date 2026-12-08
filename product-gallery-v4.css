@@ -1,0 +1,81 @@
+
+.alGallery{position:relative;min-width:0;touch-action:pan-y;background:#f6efe3}
+.alPhotoMain{display:block;width:100%;padding:0;border:0;background:#f6efe3;cursor:pointer;overflow:hidden}
+.card .alPhotoMain img,.alGallery .alPhotoMain img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;transform:none;filter:none}
+.alGalleryDetail .alPhotoMain img{aspect-ratio:1/1;max-height:520px}
+.alPhotoArrow{position:absolute;top:42%;width:38px;height:38px;border:1px solid #e4d8cd;border-radius:50%;background:#fffdf8ed;color:#6f1f19;font:26px/1 Arial;cursor:pointer;z-index:2}
+.alPrev{left:9px}.alNext{right:9px}
+.alPhotoCount{position:absolute;right:10px;top:10px;background:#fffdf8e8;color:#4f1713;padding:4px 8px;border-radius:20px;font-size:12px;z-index:2}
+.alThumbs,.alDesignOptions{display:flex;gap:8px;overflow-x:auto;padding:10px 2px;scroll-snap-type:x proximity}
+.alThumbs button,.alDesignOption{flex:0 0 auto;scroll-snap-align:start;border:1px solid #dfd2c2;border-radius:6px;background:#fffdf8;color:#2c211c;cursor:pointer;padding:4px}
+.alThumbs button[aria-pressed=true],.alDesignOption[aria-pressed=true]{border:2px solid #6f1f19;box-shadow:0 0 0 1px #6f1f19}
+.alGallery .alThumbs img{display:block;width:58px;height:58px;object-fit:contain;aspect-ratio:1}
+.alDesignOption{width:105px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.alDesignOptions .alDesignOption img{width:100%;height:76px;object-fit:contain;aspect-ratio:1}
+.alDesignOption span,.alDesignOption small{font-size:12px;overflow-wrap:anywhere}
+.alProductName{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
+.alDesignCount{font-size:12px;color:#75685f}
+.alAdminGallery{display:grid;gap:10px;margin:12px 0}
+.alAdminGallery [hidden]{display:none!important}
+.alAdminPhotoList{display:grid;gap:8px}
+.alAdminPhoto{display:flex;gap:12px;align-items:start;border:1px solid #dfd2c2;border-radius:8px;padding:8px;background:#fffdf8}
+.alAdminPhoto>img{width:76px;height:84px;object-fit:contain}
+.alAdminPhoto>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
+.alAdminPhoto input{width:100%;min-width:0}
+.alAdminPhoto button{padding:6px 10px;font-size:11px}
+.alGallery button:focus-visible,.alDesignOption:focus-visible,.alProductName:focus-visible{outline:2px solid #6f1f19;outline-offset:2px}
+@media(max-width:760px){.alGalleryDetail .alPhotoMain img{max-height:420px}.alPhotoArrow{width:36px;height:36px}.alDesignOption{width:94px}}
+
+/* Per-design pricing and fulfilment fields in the owner form. */
+#productForm .two[hidden]{display:none!important}
+.alAdminVariant{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:start;padding:12px}
+.alAdminVariant>img{width:90px;height:112px;object-fit:contain;border-radius:4px}
+.alAdminVariant>.alVariantFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}
+.alVariantFields label{margin:0;min-width:0;font-size:12px;line-height:1.4}
+.alVariantFields input{margin-top:4px;box-sizing:border-box;width:100%;min-width:0}
+.alVariantHeading,.alVariantFields label:first-of-type{grid-column:1/-1}
+.alVariantFields>button{justify-self:start;grid-column:1/-1}
+@media(max-width:480px){.alAdminVariant{grid-template-columns:1fr}.alAdminVariant>img{width:100%;height:145px}.alVariantFields input{font-size:16px}}
+
+/* Edit all design prices in one product form. */
+#productForm [hidden]{display:none!important}
+.alEditDesignRow .alVariantFields{grid-template-columns:1fr}
+.alEditDesignRow .alVariantFields>label{grid-column:1/-1}
+.alEditDesignRow .alVariantFields>label:first-of-type input{font-size:18px;font-weight:600;border-color:#6f1f19}
+.alEditDesignMore{grid-column:1/-1;width:100%;font-size:12px}
+.alEditDesignMore summary{cursor:pointer;color:#6f1f19;padding:6px 0}
+.alEditDesignNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.alEditDesignNumbers small{grid-column:1/-1}
+.alSelectedDesign{color:inherit}
+
+/* Product dialog: fixed controls, dedicated scrolling region, complete images. */
+body.alProductDialogOpen{position:fixed!important;top:var(--al-product-scroll,0px)!important;left:0;right:0;width:100%;overflow:hidden!important}
+body.alProductDialogOpen #alponaChatBtn,body.alProductDialogOpen #alponaChat{display:none!important}
+#productModal{z-index:10001;padding:clamp(8px,2vw,20px);overscroll-behavior:contain}
+#productModal .productModalCard{position:relative;display:flex;flex-direction:column;width:min(920px,100%);height:auto;max-height:min(92vh,880px);max-height:min(92dvh,880px);overflow:hidden;padding:0;border-radius:12px;min-width:0}
+.alProductDialogBar{display:flex;align-items:center;gap:12px;justify-content:space-between;flex:none;min-height:58px;padding:8px 14px;background:#fffdf8;border-bottom:1px solid #dfd2c2;z-index:5}
+.alProductDialogBar strong{flex:1;min-width:0;font-size:14px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6f1f19}
+.alProductDialogBar button,.alProductViewerBar button{min-height:44px;min-width:44px;border:1px solid #dfd2c2;border-radius:8px;background:#fffdf8;color:#6f1f19;font:600 14px/1.2 Arial,sans-serif;cursor:pointer;padding:8px 12px}
+.alProductDialogBar .alProductClose,.alProductViewerBar #productViewerClose{font-size:28px;padding:4px 10px}
+.alProductDialogScroll{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:24px}
+#productModal .productDetailGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;min-width:0}
+#productModal .productDetailGrid>*{min-width:0}
+#productModal .alGalleryDetail .alPhotoMain img{width:100%;height:auto;max-height:440px;aspect-ratio:1/1;object-fit:contain;object-position:center;display:block}
+#productModal .alThumbs img{width:58px;height:58px;aspect-ratio:1;object-fit:contain}
+#productModal .alDesignOption img{height:76px;aspect-ratio:1;object-fit:contain}
+#productModal .productDetailGrid h2{font-size:clamp(26px,4vw,42px);overflow-wrap:anywhere;margin:8px 0 14px}
+#productModal .alPhotoArrow{top:clamp(70px,16vw,180px)}
+#productImageViewer[hidden]{display:none!important}
+.alProductViewer{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#171412;overflow:hidden}
+.alProductViewerBar{display:flex;justify-content:space-between;align-items:center;padding:10px;gap:12px;flex:none;background:#28221e}
+.alProductViewer img{flex:1 1 auto;width:100%;min-height:0;height:0;object-fit:contain;object-position:center;display:block}
+body.alProductDialogOpen #toast{z-index:10002}
+@media(max-width:760px){
+ #productModal{padding:0;align-items:stretch;justify-content:stretch}
+ #productModal .productModalCard{width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border-radius:0}
+ .alProductDialogBar{padding-top:max(8px,env(safe-area-inset-top));min-height:58px}
+ .alProductDialogScroll{padding:14px 16px max(28px,env(safe-area-inset-bottom))}
+ #productModal .productDetailGrid{grid-template-columns:minmax(0,1fr);gap:20px}
+ #productModal .alGalleryDetail .alPhotoMain img{max-height:min(46vh,390px);max-height:min(46dvh,390px);aspect-ratio:1/1}
+ .alProductViewerBar{padding-top:max(10px,env(safe-area-inset-top))}
+}
