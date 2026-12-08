@@ -49,10 +49,10 @@
     const converted =
       (rows || []).map(convertProduct);
 
-    localStorage.setItem(
-      "alpona_products",
-      JSON.stringify(converted)
-    );
+    const ownerRows=(rows||[]).some(row=>Object.prototype.hasOwnProperty.call(row,"cost"));
+    alponaPrivateProducts=ownerRows?converted:null;
+    const publicRows=converted.filter(row=>row.active!==false).map(({cost,...row})=>row);
+    localStorage.setItem("alpona_products",JSON.stringify(publicRows));
 
     return converted;
 
@@ -63,27 +63,28 @@
   // Load products from Supabase
   // -----------------------------------
 
-  async function loadSupabaseProducts() {
-
-    const { data, error } = await db
-      .from("products")
-      .select("*")
-      .order("id", { ascending: true });
-
-    if (error) {
-
-      console.error(
-        "Could not load Supabase products:",
-        error
-      );
-
-      return null;
-    }
-
-    return data || [];
-
+  const PUBLIC_PRODUCT_COLUMNS="id,name,category,description,price,stock,image_url,active,weight_kg,customizable,gallery_images,design_group,design_group_name,design_label";
+  async function loadSupabaseProducts(){
+    try{
+      const {data:{session}}=await db.auth.getSession();
+      const owner=session?.user?.id==="5beecdb3-5e80-4a35-9133-5fc01ab7a772";
+      if(owner){
+        const aal=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+        if(aal.data?.currentLevel==="aal2"){
+          const {data,error}=await db.from("products").select("*").order("id",{ascending:true});
+          if(error)throw error;
+          return data||[];
+        }
+      }
+      const url=SUPABASE_URL+"/rest/v1/products?select="+encodeURIComponent(PUBLIC_PRODUCT_COLUMNS)+"&active=eq.true&order=id.asc";
+      const response=await fetch(url,{headers:{apikey:SUPABASE_KEY},cache:"no-store"});
+      if(!response.ok)throw new Error("Public catalog unavailable");
+      return await response.json();
+    }catch(error){console.error("Could not load Supabase products");return null;}
   }
-
+  db.auth.onAuthStateChange((event)=>{
+    if(event==="SIGNED_OUT"){alponaPrivateProducts=null;setTimeout(()=>{renderProducts();renderCart();},0);}
+  });
 
   async function refreshSupabaseProducts() {
 
@@ -98,14 +99,14 @@
       don't remove your current products.
     */
 
-    if (rows.length === 0) return;
+    // An empty database is authoritative; do not resurrect stale local products.
 
     saveProductCache(rows);
 
     renderProducts();
     renderCart();
 
-    renderAdminProducts(rows);
+    if(alponaPrivateProducts!==null)renderAdminProducts(rows);
 
   }
 
@@ -148,12 +149,12 @@
 
             <td>
 
-              <b>${p.name}</b>
+              <b>${productEscape(p.name)}</b>
 
               <br>
 
               <span class="muted">
-                ${p.category || ""}
+                ${productEscape(p.category || "")}
               </span>
 
             </td>
@@ -203,95 +204,7 @@
   // if Supabase products table is empty
   // -----------------------------------
 
-  async function importExistingProducts() {
-
-    const rows =
-      await loadSupabaseProducts();
-
-    if (rows === null) return;
-
-    if (rows.length > 0) {
-
-      saveProductCache(rows);
-
-      renderProducts();
-
-      renderAdminProducts(rows);
-
-      return;
-    }
-
-
-    const existingProducts =
-      products();
-
-
-    if (!existingProducts.length) return;
-
-
-    const records =
-      existingProducts.map(p => ({
-
-        id: Number(p.id),
-
-        name: p.name,
-
-        category: p.category || "",
-
-        description:
-          p.description || "",
-
-        price:
-          Number(p.price || 0),
-
-        cost:
-          Number(p.cost || 0),
-
-        stock:
-          Number(p.stock || 0),
-
-        image_url:
-          p.image || "assets/logo.jpeg",
-
-        active: true
-
-      }));
-
-
-    const { error } = await db
-      .from("products")
-      .insert(records);
-
-
-    if (error) {
-
-      console.error(
-        "Product import error:",
-        error
-      );
-
-      alert(
-        "Could not import your existing products into Supabase."
-      );
-
-      return;
-    }
-
-
-    console.log(
-      "Existing Alpona products imported to Supabase."
-    );
-
-
-    await refreshSupabaseProducts();
-
-  }
-
-
-
-  // -----------------------------------
-  // Add real image uploader
-  // -----------------------------------
+  async function importExistingProducts(){await refreshSupabaseProducts();}
 
   let savedPhotos=[], pendingFiles=[], previewUrls=[], saving=false;
   let editProduct=null, editRows=null, editModeChosen=false,newModeChosen=false;
