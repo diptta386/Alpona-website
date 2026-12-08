@@ -178,7 +178,9 @@
 
   async function ownerSignOut() {
     await db.auth.signOut();
+    alponaPrivateProducts=null;
     sessionStorage.removeItem("alpona_admin");
+    for(const id of ["tab-orders","adminProducts","expenseList","ownerChatList","analyticsDashboard","ownerHealthPanel"]){const el=document.getElementById(id);if(el)el.textContent="Sign in to load data.";}
     closeAdmin();
   }
 
