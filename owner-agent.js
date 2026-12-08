@@ -235,12 +235,13 @@
     await window.loadOwnerIntelligence();
   };
 
-  async function telegramAction(action) {
+  let pendingTelegramCode=null;
+  async function telegramAction(action, extra={}) {
     await ownerSession();
 
     const { data, error } = await db.functions.invoke(
       "telegram-connect",
-      { body: { action } }
+      { body: { action, ...extra } }
     );
 
     if (error) {
@@ -270,6 +271,7 @@
     if (!status || !connectButton || !testButton) return;
 
     try {
+      if(pendingTelegramCode)return;
       const data = await telegramAction("status");
       if (data.connected) {
         status.innerHTML =
@@ -278,7 +280,7 @@
         testButton.disabled = false;
       } else {
         status.innerHTML =
-          'Not connected. Open your bot, press Start, send <b>connect</b>, then click Connect Telegram.';
+          'Not connected. Click Connect Telegram to generate your private one-time connection code.';
         connectButton.textContent = "Connect Telegram";
         testButton.disabled = true;
       }
@@ -289,30 +291,28 @@
     }
   };
 
-  window.connectOwnerTelegram = async function (button) {
-    const status =
-      document.getElementById("telegramConnectionStatus");
-
-    button.disabled = true;
-    button.textContent = "Connecting…";
-
-    try {
-      await telegramAction("connect");
-      toast("Telegram alerts connected");
-      if (status) {
-        status.innerHTML =
-          '<b>Connected.</b> A confirmation message was sent to your Telegram.';
+  window.connectOwnerTelegram = async function(button){
+    const status=document.getElementById("telegramConnectionStatus");
+    button.disabled=true;
+    try{
+      if(!pendingTelegramCode){
+        const data=await telegramAction("begin_connect");
+        pendingTelegramCode=data.code;
+        const message="connect "+data.code;
+        status.replaceChildren();
+        const instructions=document.createElement("span");instructions.textContent="Open your Alpona bot"+(data.bot_username?" (@"+data.bot_username+")":"")+", press Start, and send the exact line below. The code expires in 10 minutes.";
+        const code=document.createElement("code");code.textContent=message;code.style.cssText="display:block;word-break:break-all;padding:8px;margin:8px 0;background:#fffdf8;color:#6f1f19";
+        const copy=document.createElement("button");copy.type="button";copy.className="secondary";copy.textContent="Copy secure code";copy.onclick=async()=>{try{await navigator.clipboard.writeText(message);copy.textContent="Copied";}catch{toast("Select and copy the code above");}};
+        const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.textContent="Cancel";reset.onclick=()=>{pendingTelegramCode=null;window.loadTelegramStatus();};
+        status.append(instructions,code,copy,reset);button.textContent="Confirm connection";
+      }else{
+        await telegramAction("connect",{code:pendingTelegramCode});
+        pendingTelegramCode=null;toast("Telegram alerts connected");await window.loadTelegramStatus();
       }
-      await window.loadTelegramStatus();
-    } catch (error) {
-      console.error("Telegram connect error:", error);
-      if (status) status.textContent = error.message;
-    } finally {
-      button.disabled = false;
-      if (button.textContent === "Connecting…") {
-        button.textContent = "Connect Telegram";
-      }
-    }
+    }catch(error){
+      if(pendingTelegramCode&&!/expired|invalid|already used/i.test(error.message||"")){toast(error.message||"Send the secure code to Telegram first");}
+      else{pendingTelegramCode=null;status.textContent=error.message||"Telegram connection failed";button.textContent="Generate secure code";}
+    }finally{button.disabled=false;}
   };
 
   window.testOwnerTelegram = async function (button) {
