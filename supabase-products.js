@@ -52,7 +52,8 @@
     const ownerRows=(rows||[]).some(row=>Object.prototype.hasOwnProperty.call(row,"cost"));
     alponaPrivateProducts=ownerRows?converted:null;
     const publicRows=converted.filter(row=>row.active!==false).map(({cost,...row})=>row);
-    localStorage.setItem("alpona_products",JSON.stringify(publicRows));
+    alponaPublicProducts=publicRows;
+    set("alpona_products",publicRows);
 
     return converted;
 
@@ -63,23 +64,17 @@
   // Load products from Supabase
   // -----------------------------------
 
-  const PUBLIC_PRODUCT_COLUMNS="id,name,category,description,price,stock,image_url,active,weight_kg,customizable,gallery_images,design_group,design_group_name,design_label";
   async function loadSupabaseProducts(){
     try{
       const {data:{session}}=await db.auth.getSession();
-      const owner=session?.user?.id==="5beecdb3-5e80-4a35-9133-5fc01ab7a772";
-      if(owner){
+      if(session?.user?.id==="5beecdb3-5e80-4a35-9133-5fc01ab7a772"){
         const aal=await db.auth.mfa.getAuthenticatorAssuranceLevel();
         if(aal.data?.currentLevel==="aal2"){
           const {data,error}=await db.from("products").select("*").order("id",{ascending:true});
-          if(error)throw error;
-          return data||[];
+          if(error)throw error;return data||[];
         }
       }
-      const url=SUPABASE_URL+"/rest/v1/products?select="+encodeURIComponent(PUBLIC_PRODUCT_COLUMNS)+"&active=eq.true&order=id.asc";
-      const response=await fetch(url,{headers:{apikey:SUPABASE_KEY},cache:"no-store"});
-      if(!response.ok)throw new Error("Public catalog unavailable");
-      return await response.json();
+      return await window.alponaLoadPublicCatalog(true);
     }catch(error){console.error("Could not load Supabase products");return null;}
   }
   db.auth.onAuthStateChange((event)=>{
@@ -541,7 +536,8 @@
 
   async function startProducts() {
 
-    await refreshSupabaseProducts();
+    // Public catalog loads independently. Restore owner data for an existing verified session.
+    try{const {data:{session}}=await db.auth.getSession();if(session?.user?.id==="5beecdb3-5e80-4a35-9133-5fc01ab7a772")await refreshSupabaseProducts();}catch(e){}
 
   }
 
