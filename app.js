@@ -17,11 +17,11 @@ let cart=get("alpona_cart",[]);
 
 const money=n=>"৳"+Number(n||0).toLocaleString();
 function toast(t){const x=document.getElementById("toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),1800)}
-function closeModal(id){document.getElementById(id).classList.remove("show")}
+function closeModal(id){if(id==="productModal"){closeProductDialog();return;}document.getElementById(id).classList.remove("show")}
 
 function products(){return get("alpona_products",[])}
 function productEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function productDisplayName(p){return String(p.design_label||"").trim()||p.name;}
+function productDisplayName(p){const label=String(p.design_label||"").trim();if(label)return label;const name=String(p.name||"").trim(),group=String(p.design_group_name||"").trim();return group&&name.startsWith(group+" — ")?name.slice(group.length+3).trim():name;}
 function productPhotos(p){return [...new Set([p.image,...(Array.isArray(p.gallery_images)?p.gallery_images:[])].filter(Boolean))];}
 function designChoices(p){return p.design_group ? products().filter(x=>x.active!==false&&x.design_group===p.design_group).sort((a,b)=>Number(a.id)-Number(b.id)) : [p];}
 function photoDeck(p,card=false){
@@ -53,7 +53,81 @@ function setGallery(root,index){
  root.querySelectorAll(".alThumbs button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
 }
 function moveGallery(root,delta){setGallery(root,Number(root.dataset.index)+delta);}
-function openGalleryImage(button){const url=button.querySelector("img")?.src;if(url&&/^https?:\/\//i.test(url))window.open(url,"_blank","noopener,noreferrer");}
+// Upgrade old cached HTML if it loads the new script before the new index arrives.
+const legacyProductModal=document.getElementById("productModal");
+if(legacyProductModal&&!document.getElementById("productDialogClose")){
+ legacyProductModal.outerHTML="<div id=\"productModal\" class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"productDialogTitle\">\n  <div class=\"modalCard productModalCard\">\n    <header class=\"alProductDialogBar\">\n      <button type=\"button\" class=\"alProductBack\" onclick=\"closeProductDialog()\" aria-label=\"Back to shop\">‹ Back</button>\n      <strong id=\"productDialogTitle\">Product details</strong>\n      <button type=\"button\" id=\"productDialogClose\" class=\"alProductClose\" onclick=\"closeProductDialog()\" aria-label=\"Close product details\">×</button>\n    </header>\n    <div id=\"productDialogScroll\" class=\"alProductDialogScroll\"><div id=\"productDetails\"></div></div>\n    <div id=\"productImageViewer\" class=\"alProductViewer\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Full product photo\" hidden>\n      <header class=\"alProductViewerBar\"><button type=\"button\" onclick=\"closeProductViewer()\">‹ Back to product</button><button type=\"button\" id=\"productViewerClose\" onclick=\"closeProductViewer()\" aria-label=\"Close full photo\">×</button></header>\n      <img id=\"productViewerImg\" alt=\"\">\n    </div>\n  </div>\n</div>";
+}
+let productDialogOpen=false,productViewerOpen=false,productHistoryKey=null,productHistoryOwned=false,productHistoryPending=false,productReturnFocus=null,productViewerFocus=null,productScrollY=0;
+function productDialogState(){return history.state?.alponaProductDialog;}
+function productPushHistory(level){
+ try{history.pushState({...history.state,alponaProductDialog:{key:productHistoryKey,level}},"",location.href);return true;}catch(e){return false;}
+}
+function showProductDialog(){
+ const modal=document.getElementById("productModal");
+ if(productDialogOpen)return;
+ productDialogOpen=true;productReturnFocus=document.activeElement;productScrollY=window.scrollY||0;
+ productHistoryKey=String(Date.now())+"-"+Math.random().toString(36).slice(2);
+ productHistoryOwned=!productHistoryPending&&productPushHistory("product");
+ modal.classList.add("show");document.body.classList.add("alProductDialogOpen");document.body.style.setProperty("--al-product-scroll",(-productScrollY)+"px");
+ const scroll=document.getElementById("productDialogScroll");if(scroll)scroll.scrollTop=0;
+ document.getElementById("productDialogClose")?.focus({preventScroll:true});
+}
+function hideProductViewer(){
+ const viewer=document.getElementById("productImageViewer");if(!viewer)return;
+ viewer.hidden=true;productViewerOpen=false;document.getElementById("productViewerImg").removeAttribute("src");
+ const focus=productViewerFocus;productViewerFocus=null;if(focus?.isConnected)focus.focus({preventScroll:true});
+}
+function hideProductDialog(){
+ if(!productDialogOpen)return;
+ hideProductViewer();productDialogOpen=false;
+ document.getElementById("productModal").classList.remove("show");
+ document.body.classList.remove("alProductDialogOpen");document.body.style.removeProperty("--al-product-scroll");
+ window.scrollTo(0,productScrollY);
+ const focus=productReturnFocus;productReturnFocus=null;if(focus?.isConnected)focus.focus({preventScroll:true});
+}
+function closeProductDialog(){
+ if(!productDialogOpen)return;
+ const state=productDialogState(),owned=productHistoryOwned&&state?.key===productHistoryKey;
+ hideProductDialog();
+ if(owned){productHistoryPending=true;history.go(state.level==="image"?-2:-1);}
+ productHistoryOwned=false;
+}
+function openGalleryImage(button){
+ const img=button.querySelector("img"),url=img?.src;
+ if(!productDialogOpen||productViewerOpen||!url||!/^https?:\/\//i.test(url))return;
+ productViewerFocus=button;
+ const viewer=document.getElementById("productImageViewer"),target=document.getElementById("productViewerImg");
+ target.src=url;target.alt=img.alt||"Product image";viewer.hidden=false;productViewerOpen=true;
+ if(productHistoryOwned)productPushHistory("image");
+ document.getElementById("productViewerClose")?.focus({preventScroll:true});
+}
+function closeProductViewer(){
+ if(!productViewerOpen)return;
+ const state=productDialogState();hideProductViewer();
+ if(productHistoryOwned&&state?.key===productHistoryKey&&state.level==="image"){productHistoryPending=true;history.back();}
+}
+window.addEventListener("popstate",()=>{
+ productHistoryPending=false;
+ if(!productDialogOpen)return;
+ const state=productDialogState();
+ if(state?.key!==productHistoryKey){hideProductDialog();productHistoryOwned=false;}
+ else if(state.level==="product"&&productViewerOpen)hideProductViewer();
+});
+document.addEventListener("keydown",e=>{
+ if(!productDialogOpen)return;
+ if(e.key==="Escape"){e.preventDefault();if(productViewerOpen)closeProductViewer();else closeProductDialog();}
+ if(e.key==="Tab"){
+  const scope=document.getElementById(productViewerOpen?"productImageViewer":"productModal");
+  const focusable=[...scope.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length&&!el.closest("[hidden]"));
+  if(!focusable.length)return;
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(e.shiftKey&&(document.activeElement===first||!scope.contains(document.activeElement))){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&(document.activeElement===last||!scope.contains(document.activeElement))){e.preventDefault();first.focus();}
+ }
+});
+document.getElementById("productModal")?.addEventListener("click",e=>{if(e.target.id==="productModal")closeProductDialog();});
+document.getElementById("productImageViewer")?.addEventListener("click",e=>{if(e.target.id==="productImageViewer")closeProductViewer();});
 let galleryTouch=null,lastGallerySwipe=0;
 document.addEventListener("touchstart",e=>{const root=e.target.closest(".alPhotoMain")?.parentElement;if(root&&e.touches.length===1)galleryTouch={root,x:e.touches[0].clientX,y:e.touches[0].clientY};else galleryTouch=null;},{passive:true});
 document.addEventListener("touchend",e=>{if(!galleryTouch)return;const {root,x,y}=galleryTouch;galleryTouch=null;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x,dy=t.clientY-y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){lastGallerySwipe=Date.now();moveGallery(root,dx<0?1:-1);root.dataset.swiped=String(lastGallerySwipe);}},{passive:true});
@@ -84,7 +158,8 @@ function openProduct(id,photoIndex=null){
  const choices=designChoices(p);
  const selector=choices.length>1?'<div class="alDesignPicker"><h4>Choose design</h4><div class="alDesignOptions">'+choices.map(x=>'<button type="button" class="alDesignOption" aria-pressed="'+(Number(x.id)===Number(p.id))+'" onclick="openProduct('+Number(x.id)+')"><img src="'+productEscape(x.image)+'" alt="" loading="lazy"><span>'+productEscape(x.design_label||x.name)+'</span><small>'+money(x.price)+(x.stock<1?' · Sold out':'')+'</small></button>').join("")+'</div></div>':'';
  document.getElementById("productDetails").innerHTML='<div class="productDetailGrid">'+galleryMarkup(p,false,photoIndex)+'<div><p class="kicker">'+productEscape(p.category)+'</p><h2>'+productEscape(productDisplayName(p))+'</h2><h3 class="price">'+money(p.price)+'</h3>'+selector+(p.design_label?'<p>Selected: <strong>'+productEscape(p.design_label)+'</strong></p>':'')+'<p>'+productEscape(p.description)+'</p><p class="stock">'+Math.max(0,p.stock)+' in stock</p><div id="productCouponOffers" class="couponOffers"></div><button class="primary full" '+(p.stock<1?'disabled':'')+' onclick="if(addToCart('+Number(p.id)+'))closeModal(\'productModal\')">'+(p.stock<1?'Out of stock':'Add to cart')+'</button><div id="productContactActions" class="productContactActions"></div></div></div>';
- window.renderProductExtras?.(p);document.getElementById("productModal").classList.add("show");
+ const heading=document.getElementById("productDialogTitle");if(heading)heading.textContent=productDisplayName(p);
+ window.renderProductExtras?.(p);showProductDialog();
 }
 function addToCart(id) {
 

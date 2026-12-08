@@ -55,7 +55,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=27">
 <link rel="stylesheet" href="nobo.css?v=4">
-<link rel="stylesheet" href="product-gallery.css?v=3">
+<link rel="stylesheet" href="product-gallery-v4.css">
 </head>
 <body>
 <div class="announcement">
@@ -365,7 +365,20 @@
 </footer>
 
 <!-- Product modal -->
-<div id="productModal" class="modal"><div class="modalCard productModalCard"><button class="x" onclick="closeModal('productModal')">×</button><div id="productDetails"></div></div></div>
+<div id="productModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="productDialogTitle">
+  <div class="modalCard productModalCard">
+    <header class="alProductDialogBar">
+      <button type="button" class="alProductBack" onclick="closeProductDialog()" aria-label="Back to shop">‹ Back</button>
+      <strong id="productDialogTitle">Product details</strong>
+      <button type="button" id="productDialogClose" class="alProductClose" onclick="closeProductDialog()" aria-label="Close product details">×</button>
+    </header>
+    <div id="productDialogScroll" class="alProductDialogScroll"><div id="productDetails"></div></div>
+    <div id="productImageViewer" class="alProductViewer" role="dialog" aria-modal="true" aria-label="Full product photo" hidden>
+      <header class="alProductViewerBar"><button type="button" onclick="closeProductViewer()">‹ Back to product</button><button type="button" id="productViewerClose" onclick="closeProductViewer()" aria-label="Close full photo">×</button></header>
+      <img id="productViewerImg" alt="">
+    </div>
+  </div>
+</div>
 
 <!-- Cart drawer -->
 <div id="overlay" class="overlay" onclick="closeCart()"></div>
@@ -966,7 +979,7 @@ Transaction ID
 <script src="site-settings.js?v=2"></script>
 <script src="monitoring.js?v=3"></script>
 <script src="analytics.js?v=2"></script>
-<script src="app.js?v=13"></script>
+<script src="app-product-v14.js"></script>
 <script src="product-offers.js?v=3"></script>
   <script src="supabase-orders.js?v=7"></script>
  <script src="supabase-owner.js?v=42"></script>
