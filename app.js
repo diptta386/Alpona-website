@@ -1,7 +1,7 @@
 const DEFAULT_PRODUCTS=[
-{id:1,name:"Hand-painted Alpona Décor Set",category:"Home Décor",price:1250,cost:650,stock:8,image:"assets/decor.jpeg",description:"Traditional hand-painted decorative set inspired by Bengali alpona motifs. Perfect for festive décor, gifting and home styling."},
-{id:2,name:"Hand-painted Peacock Tote",category:"Bags",price:850,cost:390,stock:12,image:"assets/bag.jpeg",description:"Reusable fabric tote featuring a hand-painted peacock motif and traditional decorative detailing."},
-{id:3,name:"Traditional Hand-painted Wear",category:"Clothing",price:1650,cost:780,stock:6,image:"assets/clothing.jpeg",description:"Wearable art inspired by Bengali motifs, combining traditional style with detailed hand-painted craftsmanship."}
+{id:1,name:"Hand-painted Alpona Décor Set",category:"Home Décor",price:1250,stock:8,image:"assets/decor.jpeg",description:"Traditional hand-painted decorative set inspired by Bengali alpona motifs. Perfect for festive décor, gifting and home styling."},
+{id:2,name:"Hand-painted Peacock Tote",category:"Bags",price:850,stock:12,image:"assets/bag.jpeg",description:"Reusable fabric tote featuring a hand-painted peacock motif and traditional decorative detailing."},
+{id:3,name:"Traditional Hand-painted Wear",category:"Clothing",price:1650,stock:6,image:"assets/clothing.jpeg",description:"Wearable art inspired by Bengali motifs, combining traditional style with detailed hand-painted craftsmanship."}
 ];
 
 function get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
@@ -19,7 +19,9 @@ const money=n=>"৳"+Number(n||0).toLocaleString();
 function toast(t){const x=document.getElementById("toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),1800)}
 function closeModal(id){if(id==="productModal"){closeProductDialog();return;}document.getElementById(id).classList.remove("show")}
 
-function products(){return get("alpona_products",[])}
+let alponaPrivateProducts=null;
+function products(){return alponaPrivateProducts||get("alpona_products",[])}
+try{const cached=get("alpona_products",[]);set("alpona_products",cached.filter(p=>p.active!==false).map(({cost,...p})=>p));}catch(e){localStorage.removeItem("alpona_products");}
 function productEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function productDisplayName(p){const label=String(p.design_label||"").trim();if(label)return label;const name=String(p.name||"").trim(),group=String(p.design_group_name||"").trim();return group&&name.startsWith(group+" — ")?name.slice(group.length+3).trim():name;}
 function productPhotos(p){return [...new Set([p.image,...(Array.isArray(p.gallery_images)?p.gallery_images:[])].filter(Boolean))];}
@@ -262,16 +264,7 @@ function openCheckout() {
     .getElementById("checkoutModal")
     .classList.add("show");
 }
-function placeOrder(e){
- e.preventDefault(); const fd=new FormData(e.target), ps=products();
- const items=cart.map(i=>{const p=ps.find(x=>x.id===i.id);return {id:i.id,name:p.name,qty:i.qty,price:p.price,cost:p.cost}});
- const subtotal=items.reduce((s,i)=>s+i.price*i.qty,0), delivery=fd.get("area")==="Inside Dhaka"?80:140, total=subtotal+delivery;
- const order={id:"ALP-"+String(Date.now()).slice(-6),date:new Date().toLocaleString(),name:fd.get("name"),phone:fd.get("phone"),address:fd.get("address"),area:fd.get("area"),payment:fd.get("payment"),items,subtotal,delivery,total,status:"New"};
- const orders=get("alpona_orders",[]);orders.unshift(order);set("alpona_orders",orders);
- items.forEach(i=>{const p=ps.find(x=>x.id===i.id);p.stock=Math.max(0,p.stock-i.qty)});set("alpona_products",ps);
- cart=[];set("alpona_cart",cart);renderCart();renderProducts();e.target.reset();closeModal("checkoutModal");
- toast("Order "+order.id+" placed"); alert("Thank you! Your order number is "+order.id+".\nTotal: "+money(total)+"\nAlpona will confirm your order.");
-}
+function placeOrder(e){e.preventDefault();alert("Secure checkout is unavailable. Please refresh and try again. No order has been placed.");}
 function showAdminLogin(){document.getElementById("loginModal").classList.add("show")}
 function openAdmin(){document.querySelector("main").style.display="none";document.querySelector("footer").style.display="none";document.querySelector(".topbar").style.display="none";document.getElementById("adminPanel").classList.add("show");renderAdmin()}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("show");document.querySelector("main").style.display="block";document.querySelector("footer").style.display="grid";document.querySelector(".topbar").style.display="flex";window.scrollTo(0,0)}
@@ -292,18 +285,8 @@ function setTab(name) {
   tabBody.classList.remove("hidden");
   tabButton.classList.add("active");
 }
-function renderAdmin(){
- const os=get("alpona_orders",[]), ex=get("alpona_expenses",[]), ps=products();
- const completed=os.filter(o=>!["Cancelled"].includes(o.status));
- const sales=completed.reduce((s,o)=>s+o.total,0);
- const cogs=completed.reduce((s,o)=>s+o.items.reduce((a,i)=>a+(i.cost||0)*i.qty,0),0);
- const expenses=ex.reduce((s,x)=>s+x.amount,0);
- document.getElementById("statSales").textContent=money(sales);document.getElementById("statOrders").textContent=os.length;document.getElementById("statExpenses").textContent=money(expenses);document.getElementById("statProfit").textContent=money(sales-cogs-expenses);
- document.getElementById("tab-orders").innerHTML=`<div class="panelHead"><h3>All Orders</h3></div>${os.length?`<table class="adminTable"><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr>${os.map(o=>`<tr><td><b>${o.id}</b><br><span class="muted">${o.date}</span></td><td>${o.name}<br>${o.phone}<br><span class="muted">${o.address}</span></td><td>${money(o.total)}</td><td>${o.payment}</td><td><select class="statusSelect" onchange="updateOrder('${o.id}',this.value)">${["New","Confirmed","Processing","Shipped","Delivered","Cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></td></tr>`).join("")}</table>`:"<p>No orders yet.</p>"}`;
- document.getElementById("adminProducts").innerHTML=`<table class="adminTable"><tr><th>Product</th><th>Price</th><th>Cost</th><th>Stock</th><th></th></tr>${ps.map(p=>`<tr><td>${p.name}<br><span class="muted">${p.category}</span></td><td>${money(p.price)}</td><td>${money(p.cost)}</td><td>${p.stock}</td><td><button class="secondary" onclick="openProductForm(${p.id})">Edit</button> <button class="danger" onclick="deleteProduct(${p.id})">Delete</button></td></tr>`).join("")}</table>`;
- document.getElementById("expenseList").innerHTML=ex.length?`<table class="adminTable"><tr><th>Date</th><th>Description</th><th>Amount</th><th></th></tr>${ex.map(x=>`<tr><td>${x.date}</td><td>${x.description}</td><td>${money(x.amount)}</td><td><button class="danger" onclick="deleteExpense(${x.id})">Delete</button></td></tr>`).join("")}</table>`:"<p>No expenses entered yet.</p>";
-}
-function updateOrder(id,status){const os=get("alpona_orders",[]);const o=os.find(x=>x.id===id);if(o)o.status=status;set("alpona_orders",os);renderAdmin();toast("Order updated")}
+function renderAdmin(){ /* Owner data is loaded only by the authenticated backend. */ }
+function updateOrder(){alert("Secure owner service unavailable.");}
 function openProductForm(id){
  const f=document.getElementById("productForm");f.reset();f.elements.id.value="";
  if(id){const p=products().find(x=>x.id===id);for (const k of [
@@ -324,11 +307,11 @@ function openProductForm(id){
 }document.getElementById("productFormTitle").textContent="Edit Product"}else document.getElementById("productFormTitle").textContent="Add Product";
  document.getElementById("productFormModal").classList.add("show")
 }
-function saveProduct(e){e.preventDefault();const f=e.target,fd=new FormData(f),ps=products(),id=Number(fd.get("id"))||Date.now();const p={id,name:fd.get("name"),category:fd.get("category"),price:Number(fd.get("price")),cost:Number(fd.get("cost")),stock:Number(fd.get("stock")),image:fd.get("image"),description:fd.get("description")};const ix=ps.findIndex(x=>x.id===id);if(ix>=0)ps[ix]=p;else ps.push(p);set("alpona_products",ps);closeModal("productFormModal");renderProducts();renderAdmin();toast("Product saved")}
-function deleteProduct(id){if(!confirm("Delete this product?"))return;set("alpona_products",products().filter(x=>x.id!==id));renderProducts();renderAdmin()}
+function saveProduct(e){e.preventDefault();alert("Secure owner service unavailable.");}
+function deleteProduct(){alert("Secure owner service unavailable.");}
 function openExpenseForm(){document.getElementById("expenseModal").classList.add("show")}
-function saveExpense(e){e.preventDefault();const fd=new FormData(e.target),ex=get("alpona_expenses",[]);ex.unshift({id:Date.now(),date:new Date().toLocaleDateString(),description:fd.get("description"),amount:Number(fd.get("amount"))});set("alpona_expenses",ex);e.target.reset();closeModal("expenseModal");renderAdmin();toast("Expense saved")}
-function deleteExpense(id){set("alpona_expenses",get("alpona_expenses",[]).filter(x=>x.id!==id));renderAdmin()}
+function saveExpense(e){e.preventDefault();alert("Secure owner service unavailable.");}
+function deleteExpense(){alert("Secure owner service unavailable.");}
 
 renderProducts();renderCart();
-if(sessionStorage.getItem("alpona_admin")==="yes")openAdmin();
+
