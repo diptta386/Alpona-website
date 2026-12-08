@@ -53,6 +53,11 @@ function setGallery(root,index){
  root.querySelectorAll(".alThumbs button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
 }
 function moveGallery(root,delta){setGallery(root,Number(root.dataset.index)+delta);}
+// Upgrade old cached HTML if it loads the new script before the new index arrives.
+const legacyProductModal=document.getElementById("productModal");
+if(legacyProductModal&&!document.getElementById("productDialogClose")){
+ legacyProductModal.outerHTML="<div id=\"productModal\" class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"productDialogTitle\">\n  <div class=\"modalCard productModalCard\">\n    <header class=\"alProductDialogBar\">\n      <button type=\"button\" class=\"alProductBack\" onclick=\"closeProductDialog()\" aria-label=\"Back to shop\">‹ Back</button>\n      <strong id=\"productDialogTitle\">Product details</strong>\n      <button type=\"button\" id=\"productDialogClose\" class=\"alProductClose\" onclick=\"closeProductDialog()\" aria-label=\"Close product details\">×</button>\n    </header>\n    <div id=\"productDialogScroll\" class=\"alProductDialogScroll\"><div id=\"productDetails\"></div></div>\n    <div id=\"productImageViewer\" class=\"alProductViewer\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Full product photo\" hidden>\n      <header class=\"alProductViewerBar\"><button type=\"button\" onclick=\"closeProductViewer()\">‹ Back to product</button><button type=\"button\" id=\"productViewerClose\" onclick=\"closeProductViewer()\" aria-label=\"Close full photo\">×</button></header>\n      <img id=\"productViewerImg\" alt=\"\">\n    </div>\n  </div>\n</div>";
+}
 let productDialogOpen=false,productViewerOpen=false,productHistoryKey=null,productHistoryOwned=false,productHistoryPending=false,productReturnFocus=null,productViewerFocus=null,productScrollY=0;
 function productDialogState(){return history.state?.alponaProductDialog;}
 function productPushHistory(level){
@@ -90,11 +95,11 @@ function closeProductDialog(){
 }
 function openGalleryImage(button){
  const img=button.querySelector("img"),url=img?.src;
- if(!productDialogOpen||!url||!/^https?:\/\//i.test(url))return;
+ if(!productDialogOpen||productViewerOpen||!url||!/^https?:\/\//i.test(url))return;
  productViewerFocus=button;
  const viewer=document.getElementById("productImageViewer"),target=document.getElementById("productViewerImg");
  target.src=url;target.alt=img.alt||"Product image";viewer.hidden=false;productViewerOpen=true;
- if(productHistoryOwned&&!productPushHistory("image"))productHistoryOwned=false;
+ if(productHistoryOwned)productPushHistory("image");
  document.getElementById("productViewerClose")?.focus({preventScroll:true});
 }
 function closeProductViewer(){
