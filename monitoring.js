@@ -38,7 +38,7 @@
     try {
       if (typeof db === "undefined") return;
 
-      const safeMessage = scrub(message);
+      const safeMessage = "Website " + String(type||"error").replace(/[^a-z_-]/gi,"").slice(0,60) + " reported";
       if (!safeMessage) return;
 
       const pageUrl =
@@ -58,7 +58,7 @@
         .insert({
           error_type: String(type || "javascript").slice(0, 80),
           message: safeMessage,
-          technical_details: scrub(details || "").slice(0, 4000) || null,
+          technical_details: null,
           page_url: pageUrl.slice(0, 500),
           fingerprint,
           severity: severity || "error"

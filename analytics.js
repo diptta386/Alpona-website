@@ -1,4 +1,5 @@
 (function () {
+  const safeText = value => String(value??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const OWNER_UID = "5beecdb3-5e80-4a35-9133-5fc01ab7a772";
   const SESSION_KEY = "alpona_analytics_session";
 
@@ -16,6 +17,7 @@
   }
 
   window.alponaTrack = async function (eventType, details = {}) {
+    if(window.alponaAnalyticsAllowed?.()!==true)return;
     try {
       const record = {
         event_type: eventType,
@@ -232,13 +234,13 @@
       </div>
       <div class="analyticsChart">
         ${rows.map((r) => `
-          <div class="analyticsDay" title="${r.label}: ${r.views} views, ${r.added} added, ${r.checkout} checkout">
+          <div class="analyticsDay" title="${safeText(r.label)}: ${r.views} views, ${r.added} added, ${r.checkout} checkout">
             <div class="analyticsBars">
               <span class="bar views" style="height:${Math.max(3,(r.views/max)*100)}%"></span>
               <span class="bar added" style="height:${Math.max(3,(r.added/max)*100)}%"></span>
               <span class="bar checkout" style="height:${Math.max(3,(r.checkout/max)*100)}%"></span>
             </div>
-            <small>${r.label}</small>
+            <small>${safeText(r.label)}</small>
           </div>
         `).join("")}
       </div>
@@ -390,7 +392,7 @@
           </article>
           <article>
             <span>Best seller</span>
-            <b class="analyticsProductKpi">${bestSeller && bestSeller.sold > 0 ? bestSeller.product_name : "No sales yet"}</b>
+            <b class="analyticsProductKpi">${safeText(bestSeller && bestSeller.sold > 0 ? bestSeller.product_name : "No sales yet")}</b>
             <small>${bestSeller && bestSeller.sold > 0 ? bestSeller.sold + " sold" : "Waiting for sales data"}</small>
           </article>
         </div>
@@ -398,12 +400,12 @@
         <div class="analyticsHighlights">
           <div>
             <span>Most viewed</span>
-            <b>${mostViewed && mostViewed.views > 0 ? mostViewed.product_name : "No view data yet"}</b>
+            <b>${safeText(mostViewed && mostViewed.views > 0 ? mostViewed.product_name : "No view data yet")}</b>
             <small>${mostViewed ? mostViewed.views : 0} views</small>
           </div>
           <div>
             <span>Most added to cart</span>
-            <b>${mostAdded && mostAdded.added > 0 ? mostAdded.product_name : "No cart data yet"}</b>
+            <b>${safeText(mostAdded && mostAdded.added > 0 ? mostAdded.product_name : "No cart data yet")}</b>
             <small>${mostAdded ? mostAdded.added : 0} adds</small>
           </div>
           <div>
@@ -453,7 +455,7 @@
                 <tbody>
                   ${rows.map((p) => `
                     <tr>
-                      <td><b>${p.product_name}</b></td>
+                      <td><b>${safeText(p.product_name)}</b></td>
                       <td>${p.views}</td>
                       <td>${p.added}</td>
                       <td>${p.checkout}</td>
