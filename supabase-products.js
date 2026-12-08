@@ -294,7 +294,7 @@
   // -----------------------------------
 
   let savedPhotos=[], pendingFiles=[], previewUrls=[], saving=false;
-  let editProduct=null, editRows=null;
+  let editProduct=null, editRows=null, editModeChosen=false;
   const MAX_PHOTOS=10;
   const esc=productEscape;
   function clearPreviewUrls(){previewUrls.forEach(u=>URL.revokeObjectURL(u));previewUrls=[];}
@@ -310,14 +310,20 @@
       if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)){alert("Use JPG, PNG or WebP photos smaller than 2 MB each.");return;}
       if(editRows){
         if(editRows.length+files.length>Math.max(MAX_PHOTOS,editRows.filter(x=>x.id).length)){alert("Maximum 10 designs per collection in this editor.");return;}
-        for(const file of files)editRows.push(makeEditRow(editProduct,null,file));
+        for(const file of files){const item=makeEditRow(editProduct,null,file);item.label=nextDesignLabel(editRows);editRows.push(item);}
         drawPhotos();return;
       }
       if(savedPhotos.length+pendingFiles.length+files.length>MAX_PHOTOS){alert("Maximum 10 photos per save. Remove some first.");return;}
-      pendingFiles.push(...files.map(file=>({file,label:"",stock:"",price:null,cost:null,weight_kg:null})));drawPhotos();
+      pendingFiles.push(...files.map(file=>({file,label:"",stock:"",price:null,cost:null,weight_kg:null})));
+      if(editProduct&&!editModeChosen&&savedPhotos.length+pendingFiles.length>1){
+        editRows=makeEditRows(editProduct,savedPhotos,pendingFiles);
+        document.getElementById("alEditMode").value="designs";
+      }
+      drawPhotos();
     });
     document.getElementById("alEditMode").addEventListener("change",e=>{
       if(!editProduct)return;
+      editModeChosen=true;
       if(e.target.value==="designs"){editRows=makeEditRows(editProduct,savedPhotos,pendingFiles);}
       else{if(editRows&& !confirm("Switch to single-item editing? Unsaved design changes will be discarded.")){e.target.value="designs";return;}editRows=null;}
       drawPhotos();
@@ -328,12 +334,13 @@
   function makeEditRow(base,p=null,file=null,url=null){
     return {id:p?.id||null,original:p,photo:url||p?.image||null,file,label:p?.design_label||"",price:String(p?.price??base.price??""),cost:String(p?.cost??base.cost??""),stock:p?String(p.stock??0):"0",weight_kg:String(p?.weight_kg??base.weight_kg??0.5)};
   }
+  function nextDesignLabel(rows){let n=1;const names=new Set(rows.map(x=>String(x.label||"").trim().toLowerCase()));while(names.has("design "+n))n++;return "Design "+n;}
   function makeEditRows(p,photos=productPhotos(p),pending=[]){
-    if(p.design_group)return products().filter(x=>x.design_group===p.design_group&&x.active!==false).sort((a,b)=>Number(a.id)-Number(b.id)).map(x=>makeEditRow(p,x));
-    const urls=photos.length?photos:[p.image];
+    if(p.design_group){const rows=products().filter(x=>x.design_group===p.design_group&&(x.active!==false||Number(x.id)===Number(p.id))).sort((a,b)=>Number(a.id)-Number(b.id)).map(x=>makeEditRow(p,x));for(const item of rows){if(!item.label)item.label=nextDesignLabel(rows);}return rows;}
+    const urls=[...new Set([p.image,...photos].filter(Boolean))];
     const rows=urls.map((url,i)=>makeEditRow(p,i===0?p:null,null,url));
     pending.forEach(x=>rows.push(makeEditRow(p,null,x.file)));
-    rows.forEach((x,i)=>{if(!x.label)x.label="Design "+(i+1);});
+    rows.forEach(x=>{if(!x.label)x.label=nextDesignLabel(rows);});
     return rows;
   }
   function setSharedEditFields(form,hide){
@@ -355,8 +362,8 @@
         input.value=item[key]??"";input.setAttribute("aria-label",title+" for photo "+(i+1));input.oninput=()=>item[key]=input.value;
         label.append(input);parent.append(label);
       }
-      field("label","Design name",{maxlength:"70",placeholder:"Design "+(i+1)});
       field("price","Selling price (৳)",{type:"number",min:"0",step:"0.01",inputmode:"decimal"});
+      field("label","Design name",{maxlength:"70",placeholder:"Design "+(i+1)});
       const detail=document.createElement("details");detail.className="alEditDesignMore";const summary=document.createElement("summary");summary.textContent="Cost, stock & shipping weight";detail.append(summary);const inner=document.createElement("div");inner.className="alEditDesignNumbers";detail.append(inner);
       field("cost","Cost (৳)",{type:"number",min:"0",step:"0.01",inputmode:"decimal"},inner);
       field("stock","Stock quantity",{type:"number",min:"0",max:"2147483647",step:"1",inputmode:"numeric"},inner);
@@ -438,7 +445,7 @@
     const p=id?products().find(x=>Number(x.id)===Number(id)):null;
     const form=document.getElementById("productForm");form.elements.customizable.checked=p?.customizable===true;
     savedPhotos=p?productPhotos(p):[];pendingFiles=[];preferredFile=null;
-    editProduct=p;editRows=p&&(p.design_group||savedPhotos.length>1)?makeEditRows(p):null;
+    editProduct=p;editModeChosen=false;editRows=p&&(p.design_group||savedPhotos.length>1)?makeEditRows(p):null;
     document.getElementById("alEditMode").value=editRows?"designs":"gallery";
     document.getElementById("alponaPhotoUpload").value="";
     document.getElementById("alPhotoMode").value="gallery";
@@ -482,7 +489,7 @@
           const {error}=await query.select("id").single();if(error)throw new Error("Could not save "+item.label+". Stock or product may have changed; reopen the editor and check.");}
       }
       if(newRecords.length){wrote=true;const {error}=await db.from("products").insert(newRecords);if(error)throw error;}
-      if(!base.design_group&&rows.length>1){wrote=true;const {error}=await db.from("products").update({gallery_images:[]}).eq("id",base.id).eq("design_group",group).select("id").single();if(error)throw error;}
+      if(!base.design_group&&rows.length>1){wrote=true;const converted=new Set(rows.filter(x=>!x.id&&!x.file).map(x=>x.photo));const remaining=(base.gallery_images||[]).filter(url=>!converted.has(url));const {error}=await db.from("products").update({gallery_images:remaining}).eq("id",base.id).eq("design_group",group).select("id").single();if(error)throw error;}
       closeModal("productFormModal");editRows=null;editProduct=null;clearPreviewUrls();savedPhotos=[];pendingFiles=[];toast("Design prices saved");await refreshSupabaseProducts();
     }catch(error){console.error(error);if(!wrote&&uploads.length){try{await db.storage.from(BUCKET).remove(uploads.map(x=>x.path));}catch(e){console.warn(e);}}
       alert((error.message||"Could not save designs.")+(wrote?" Some changes may already have been saved. Reopen the product before trying again.":""));
