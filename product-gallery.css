@@ -36,3 +36,14 @@
 .alVariantHeading,.alVariantFields label:first-of-type{grid-column:1/-1}
 .alVariantFields>button{justify-self:start;grid-column:1/-1}
 @media(max-width:480px){.alAdminVariant{grid-template-columns:1fr}.alAdminVariant>img{width:100%;height:145px}.alVariantFields input{font-size:16px}}
+
+/* Edit all design prices in one product form. */
+#productForm [hidden]{display:none!important}
+.alEditDesignRow .alVariantFields{grid-template-columns:1fr}
+.alEditDesignRow .alVariantFields>label{grid-column:1/-1}
+.alEditDesignRow .alVariantFields>label:nth-of-type(2) input{font-size:18px;font-weight:600;border-color:#6f1f19}
+.alEditDesignMore{grid-column:1/-1;width:100%;font-size:12px}
+.alEditDesignMore summary{cursor:pointer;color:#6f1f19;padding:6px 0}
+.alEditDesignNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.alEditDesignNumbers small{grid-column:1/-1}
+.alSelectedDesign{color:inherit}
