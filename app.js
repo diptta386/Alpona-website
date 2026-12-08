@@ -21,6 +21,7 @@ function closeModal(id){document.getElementById(id).classList.remove("show")}
 
 function products(){return get("alpona_products",[])}
 function productEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function productDisplayName(p){return String(p.design_label||"").trim()||p.name;}
 function productPhotos(p){return [...new Set([p.image,...(Array.isArray(p.gallery_images)?p.gallery_images:[])].filter(Boolean))];}
 function designChoices(p){return p.design_group ? products().filter(x=>x.active!==false&&x.design_group===p.design_group).sort((a,b)=>Number(a.id)-Number(b.id)) : [p];}
 function photoDeck(p,card=false){
@@ -29,7 +30,7 @@ function photoDeck(p,card=false){
 }
 function galleryMarkup(p,card=false,photoIndex=null){
  const deck=photoDeck(p,card);const index=photoIndex!==null&&deck[photoIndex]?.id===Number(p.id)?photoIndex:Math.max(0,deck.findIndex(x=>x.id===Number(p.id)));const first=deck[index]||{url:"assets/logo.jpeg",id:Number(p.id)};
- const alt=productEscape(p.name);
+ const alt=productEscape(productDisplayName(p));
  return '<div class="alGallery '+(card?'alGalleryCard':'alGalleryDetail')+'" data-product="'+Number(p.id)+'" data-card="'+(card?'1':'0')+'" data-index="'+index+'" data-selected="'+first.id+'">'+
  '<button type="button" class="alPhotoMain" '+(card?'onclick="openProduct(Number(this.parentElement.dataset.selected))"':'aria-label="View full product image" onclick="openGalleryImage(this)"')+'><img src="'+productEscape(first.url)+'" alt="'+alt+'" loading="lazy" decoding="async"></button>'+
  (deck.length>1?'<button type="button" class="alPhotoArrow alPrev" aria-label="Previous photo" onclick="moveGallery(this.parentElement,-1)">‹</button><button type="button" class="alPhotoArrow alNext" aria-label="Next photo" onclick="moveGallery(this.parentElement,1)">›</button><span class="alPhotoCount" aria-live="polite">'+(index+1)+' / '+deck.length+'</span>':'')+
@@ -42,11 +43,12 @@ function setGallery(root,index){
  if(root.dataset.card!=="1"&&Number(root.dataset.product)!==Number(selected.id)){openProduct(selected.id,index);return;}
  root.dataset.index=String(index);root.dataset.selected=String(deck[index].id);
  if(root.dataset.card==="1"&&designChoices(p).length>1){
-  const card=root.closest(".card");const price=card.querySelector(".priceRow .price"),stock=card.querySelector(".priceRow .stock"),label=card.querySelector(".alSelectedDesign");
+  const card=root.closest(".card");const price=card.querySelector(".priceRow .price"),stock=card.querySelector(".priceRow .stock"),label=card.querySelector(".alSelectedDesign"),name=card.querySelector(".alProductName");
   if(price)price.textContent=money(selected.price);if(stock)stock.textContent=selected.stock>0?selected.stock+" available":"Out of stock";
-  if(label)label.textContent=selected.design_label||selected.name;
+  if(label)label.textContent=productDisplayName(selected);
+  if(name)name.textContent=productDisplayName(selected);
  }
- const img=root.querySelector(".alPhotoMain img");img.src=deck[index].url;img.alt=selected.name;
+ const img=root.querySelector(".alPhotoMain img");img.src=deck[index].url;img.alt=productDisplayName(selected);
  const count=root.querySelector(".alPhotoCount");if(count)count.textContent=(index+1)+" / "+deck.length;
  root.querySelectorAll(".alThumbs button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
 }
@@ -67,7 +69,7 @@ function renderProducts(){
  const options=designChoices(p),grouped=options.length>1,available=options.reduce((n,x)=>n+Math.max(0,Number(x.stock)||0),0);
  const prices=options.map(x=>Number(x.price));const low=Math.min(...prices),high=Math.max(...prices);
  const price=low===high?money(low):money(low)+" – "+money(high);
- const title=p.design_group_name||p.name;const id=Number(p.id);
+ const title=productDisplayName(p);const id=Number(p.id);
  return '<article class="card">'+galleryMarkup(p,true)+'<div class="cardContent"><small>'+productEscape(p.category)+'</small><h3><button type="button" class="alProductName" onclick="openProduct(Number(this.closest(\'.card\').querySelector(\'.alGallery\').dataset.selected))">'+productEscape(title)+'</button></h3>'+
  '<div class="priceRow"><strong class="price">'+money(p.price)+'</strong><span class="stock">'+(p.stock>0?p.stock+" available":"Out of stock")+'</span></div>'+
  (grouped?'<p class="alDesignCount"><strong class="alSelectedDesign">'+productEscape(p.design_label||p.name)+'</strong> · '+options.length+' designs'+(low!==high?' · '+price:'')+'</p>':'')+
@@ -81,7 +83,7 @@ function openProduct(id,photoIndex=null){
  window.alponaTrack?.("product_view",{product_id:p.id,product_name:p.name,quantity:1,value:Number(p.price||0)});
  const choices=designChoices(p);
  const selector=choices.length>1?'<div class="alDesignPicker"><h4>Choose design</h4><div class="alDesignOptions">'+choices.map(x=>'<button type="button" class="alDesignOption" aria-pressed="'+(Number(x.id)===Number(p.id))+'" onclick="openProduct('+Number(x.id)+')"><img src="'+productEscape(x.image)+'" alt="" loading="lazy"><span>'+productEscape(x.design_label||x.name)+'</span><small>'+money(x.price)+(x.stock<1?' · Sold out':'')+'</small></button>').join("")+'</div></div>':'';
- document.getElementById("productDetails").innerHTML='<div class="productDetailGrid">'+galleryMarkup(p,false,photoIndex)+'<div><p class="kicker">'+productEscape(p.category)+'</p><h2>'+productEscape(p.design_group_name||p.name)+'</h2><h3 class="price">'+money(p.price)+'</h3>'+selector+(p.design_label?'<p>Selected: <strong>'+productEscape(p.design_label)+'</strong></p>':'')+'<p>'+productEscape(p.description)+'</p><p class="stock">'+Math.max(0,p.stock)+' in stock</p><div id="productCouponOffers" class="couponOffers"></div><button class="primary full" '+(p.stock<1?'disabled':'')+' onclick="if(addToCart('+Number(p.id)+'))closeModal(\'productModal\')">'+(p.stock<1?'Out of stock':'Add to cart')+'</button><div id="productContactActions" class="productContactActions"></div></div></div>';
+ document.getElementById("productDetails").innerHTML='<div class="productDetailGrid">'+galleryMarkup(p,false,photoIndex)+'<div><p class="kicker">'+productEscape(p.category)+'</p><h2>'+productEscape(productDisplayName(p))+'</h2><h3 class="price">'+money(p.price)+'</h3>'+selector+(p.design_label?'<p>Selected: <strong>'+productEscape(p.design_label)+'</strong></p>':'')+'<p>'+productEscape(p.description)+'</p><p class="stock">'+Math.max(0,p.stock)+' in stock</p><div id="productCouponOffers" class="couponOffers"></div><button class="primary full" '+(p.stock<1?'disabled':'')+' onclick="if(addToCart('+Number(p.id)+'))closeModal(\'productModal\')">'+(p.stock<1?'Out of stock':'Add to cart')+'</button><div id="productContactActions" class="productContactActions"></div></div></div>';
  window.renderProductExtras?.(p);document.getElementById("productModal").classList.add("show");
 }
 function addToCart(id) {
@@ -141,7 +143,7 @@ function removeCart(id){
 }
 function renderCart(){
  const ps=products(); let total=0,count=0;
- document.getElementById("cartItems").innerHTML=cart.length?cart.map(i=>{const p=ps.find(x=>Number(x.id)===Number(i.id));if(!p)return"";total+=p.price*i.qty;count+=i.qty;return `<div class="cartItem"><img src="${productEscape(p.image)}" alt=""><div><h4>${productEscape(p.name)}</h4><span>${i.qty} × ${money(p.price)}</span></div><button onclick="removeCart(${p.id})">×</button></div>`}).join(""):"<p>Your cart is empty.</p>";
+ document.getElementById("cartItems").innerHTML=cart.length?cart.map(i=>{const p=ps.find(x=>Number(x.id)===Number(i.id));if(!p)return"";total+=p.price*i.qty;count+=i.qty;return `<div class="cartItem"><img src="${productEscape(p.image)}" alt=""><div><h4>${productEscape(productDisplayName(p))}</h4><span>${i.qty} × ${money(p.price)}</span></div><button onclick="removeCart(${p.id})">×</button></div>`}).join(""):"<p>Your cart is empty.</p>";
  document.getElementById("cartTotal").textContent=money(total);document.getElementById("cartCount").textContent=count;
 }
 function openCart(){document.getElementById("overlay").classList.add("show");document.getElementById("cartDrawer").classList.add("show")}
