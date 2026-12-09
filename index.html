@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="styles.css?v=27">
 <link rel="stylesheet" href="nobo.css?v=4">
 <link rel="stylesheet" href="product-gallery-v4.css">
+<link rel="stylesheet" href="nobo-portfolio-v1.css">
 </head>
 <body>
 <div class="announcement">
@@ -621,6 +622,7 @@ Transaction ID
 <div class="adminTabs">
 <button onclick="setTab('orders')" class="tab active">Orders</button>
 <button onclick="setTab('products')" class="tab">Products</button>
+<button onclick="setTab('nobo'); loadNoboManager()" class="tab">NOBO Portfolio</button>
 <button onclick="setTab('website'); loadWebsiteEditor()" class="tab">Website</button>
 <button onclick="setTab('offers'); loadOffersAdmin()" class="tab">Coupons & Contact</button>
 <button onclick="setTab('expenses')" class="tab">Expenses</button>
@@ -653,6 +655,7 @@ Transaction ID
   <div id="couponAdminList" aria-live="polite"></div>
 </div>
 
+<section id="tab-nobo" class="tabBody hidden"><div class="panelHead"><h3>NOBO Portfolio Manager</h3><button type="button" class="primary" onclick="newNoboAlbum()">+ New album</button></div><p>Upload only NOBO photographs cleared for public display. Draft albums are private; published photographs can be viewed and saved by visitors.</p><a href="nobo.html#portfolio" target="_blank" rel="noopener noreferrer">View public portfolio ↗</a><p id="noboAdminStatus" role="status"></p><div id="noboAdminList"></div><div id="noboAlbumEditor" hidden></div></section>
 <div id="tab-products" class="tabBody hidden">
   <div class="panelHead"><h3>Products</h3><button class="primary" onclick="openProductForm()">+ Add Product</button></div>
   <div id="adminProducts"></div>
@@ -989,6 +992,7 @@ Transaction ID
   <script src="owner-agent.js?v=5"></script>
   <script src="agent-control.js?v=4"></script>
   <script src="site-motion.js?v=3"></script>
+<script src="nobo-manager-v1.js"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{if(sessionStorage.getItem("alpona_admin")==="yes")window.openAdmin();});</script>
   <script>
   const params = new URLSearchParams(window.location.search);
